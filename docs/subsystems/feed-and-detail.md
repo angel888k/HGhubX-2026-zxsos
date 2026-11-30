@@ -156,8 +156,11 @@ Feed 负责列表播放页的条目位置、详情/帖子读取、标签门、�
   不堆叠、不重放入场动画；双击暂停的当前集提示使用 `showStickyToast` 的零时长槽，由 `dismissToast` 在暂停图标消失时同步收起；无 tag 的普通 toast 仍按原逻辑堆叠（最多 3 张）。同剧同作用域（`permissionKey` 不变）切集过渡期内，
   `Feed.tsx` 沿用本剧最近一次已确认的宽高比例直到新集回传真实尺寸，避免 `.player-root` 丢掉 `.fs-landscape` 回退竖屏导致旋转舞台和已有提示卡片闪回竖屏位置（换剧、切账号/线路或改过滤规则仍立即清零；首次进入全屏尚无已确认宽高时继续由 `pendingEpisodeToast` 等待解码）；`ToastHost` 通过 `registerRotatedToastHost` 在绘制前响应式同步 `.fs-landscape` 宿主与偏移，进出全屏不滞留旧坐标。桌面端开启「上下划切集」或处于全屏时，
   `useFeedViewport` 在播放区滚动容器上注册非被动 `wheel` 监听（`{ passive: false }`），按位移阈值与冷却时间将
-  滚轮/触控板纵向滚动转为单步 `stepDir`，避免浏览器原生纵向滚动直接切到下一部剧；底部控制栏「下一集 ↓ / 下一部 ↓」
-  按钮同样遵循 `swipeEp` 开关。
+  滚轮/触控板纵向滚动转为单步 `stepDir`，避免浏览器原生纵向滚动直接切到下一部剧。
+- 桌面底部控制栏、右侧箭头、键盘 ↑↓ 与滚轮共用切换判定（#361）。切集按视频源提供的选集顺序，
+  允许集号不连续；选集面板倒序只改变展示。不支持选集的源或成功返回空列表的源按视频切换。
+  窗口模式关闭「上下划切集」时切换视频；开启时只在已确认到达首／末集时才切换视频。
+  多集全屏保持剧内切换，首／末集不跨剧。需要选集但列表尚未取得，或当前集不在返回的列表时，保留当前视频。
 - 列表滑动的待定索引只有在原滚动容器仍可见、尺寸与目标内容均未改变、且未进入全屏过渡时才提交。
   点击「全屏」保留按钮所在的已激活条目，旋转和退出全屏重新校准列表像素位置，不切剧。
 - 详情/选集双栏抽屉滑动与横屏旋转态（[`src/features/feed/PanelSwipeArea.tsx`](../../src/features/feed/PanelSwipeArea.tsx)、[`src/features/feed/FeedPlayerShellChrome.tsx`](../../src/features/feed/FeedPlayerShellChrome.tsx)、[`src/index.css`](../../src/index.css)、[`src/styles/video-details.css`](../../src/styles/video-details.css)）：`PanelSwipeArea` 接入 `rotated`（并兜底检测 `.fs-landscape` 祖先）把 90° 顺时针旋转舞台的屏幕位移换算回面板局部坐标（`dx = rawDy, dy = -rawDx`），锁定主轴方向、横向切 tab 时 `preventDefault()` 并抑制尾随 click，`touchcancel` 中止手势不误切；右侧横屏抽屉传 `allowPullDownClose={!landscapeStage}` 防止顶部下滑误关。在 `.fs-landscape` 下 Chromium 按物理轴评估 `overscroll-behavior` 与单轴 `overflow-*-hidden`，因此 `.fs-landscape .scroll-x` 与 `.fs-landscape .current-video-tags` 对调为 `overscroll-behavior-x: auto; overscroll-behavior-y: contain`，且不给 `.scroll-y`/`.scroll-x` 加反轴 `overflow-*-hidden`，确保详情滚到「相关推荐」后仍可流畅回滑且横向轮播正常。

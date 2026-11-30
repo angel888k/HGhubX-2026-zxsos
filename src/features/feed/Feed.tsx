@@ -125,12 +125,6 @@ export default function Feed({
   useHomeNavIdle(!isDesktop && mode === "home" && active && effectiveVideoIds.length > 0, phase, fadeOpacity, arm);
   const chromeIdle = idle || phase === "hidden";
 
-  const episodesByVideo = useMemo(() => {
-    const counts: Record<number, number> = {};
-    for (const [key, item] of Object.entries(details)) counts[Number(key)] = item?.episodes?.length || 0;
-    return counts;
-  }, [details]);
-
   const isItemAllowed = useCallback((id: number | undefined) => {
     if (!filtering) return true;
     const key = `${accountScope}:${store.lineEpoch}:${kind}:${id}`;
@@ -141,11 +135,11 @@ export default function Feed({
 
   const {
     idsRef, index, renderIndex, fullscreen, vpLandscape, portraitFit, setPortraitFit,
-    onScroll, go, stepDir, canStep, toggleFull, enterFs, exitFs, requestLandscapeOrientation,
+    onScroll, go, stepDir, canStep, desktopNext, toggleFull, enterFs, exitFs, requestLandscapeOrientation,
   } = useFeedViewport({
     playerRootRef, boxRef, videoRef, pinchRef, videoIds, effectiveVideoIds, startIndex, mode, kind, active,
     isItemAllowed, isDesktop, fs, setFs, setClean, paused, wake, swipeEp, epMap, setEpMap,
-    episodesByVideo, setPanel, onNearEnd, toast,
+    details, canSelectEpisodes: capabilities.detail.episodes, setPanel, onNearEnd, toast,
   });
 
   const curId = effectiveVideoIds[index];
@@ -727,12 +721,12 @@ export default function Feed({
           paused={paused} duration={duration} rate={rate} setRate={setRate} effRate={effRate} gestureCue={cue} lockedRate={lockedRate} onUnlockSpeed={unlockSpeed}
           muted={muted} setMuted={setMuted} volume={volume} setVolume={setVolume} swipeEp={swipeEp} setSwipeEp={setSwipeEp}
           preferHevc={preferHevc} setPreferHevc={setPreferHevc} portraitFit={portraitFit} setPortraitFit={setPortraitFit}
-          playKey={playKey} curId={curId} curEp={curEp} index={index} effectiveLength={effectiveVideoIds.length}
+          playKey={playKey} curId={curId} curEp={curEp}
           kind={kind} meta={meta} likeCount={likeCount} collectCount={collectCount}
           episodes={episodes} related={related} follows={store.follows} followPending={followPending}
           post={post} articleHtml={articleHtml} panel={panel} setPanel={setPanel}
           scrub={scrub} barPct={barPct} onBarDown={onBarDown} onBarMove={onBarMove} onBarUp={onBarUp}
-          pickEp={pickEp} go={go} togglePip={togglePip} lockControls={lockControls} toggleFull={toggleFull} exitFs={exitFs}
+          pickEp={pickEp} desktopNext={desktopNext} onNext={() => stepDir(1)} togglePip={togglePip} lockControls={lockControls} toggleFull={toggleFull} exitFs={exitFs}
           onFollow={onFollow} openTag={openTag} openTagMenu={openTagMenu} closePanels={closePanels} pushPage={store.push} toast={toast}
         />
       </div>

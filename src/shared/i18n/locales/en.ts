@@ -53,6 +53,8 @@ const en: Record<string, string> = {
   "下一个 ↓": "Next ↓",
   "下一部 ↓": "Next Video ↓",
   "下一集 ↓": "Next Ep ↓",
+  "选集暂不可用": "Episodes are not available yet",
+  "请先选集": "Select an episode first",
   "下载地址": "Download URL",
   "下载地址已复制，可在浏览器粘贴打开": "Download URL copied; paste in browser to open",
   "不再显示": "Don't show again",

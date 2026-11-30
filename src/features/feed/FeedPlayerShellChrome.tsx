@@ -63,8 +63,6 @@ type Props = {
   playKey: string;
   curId: number;
   curEp: number;
-  index: number;
-  effectiveLength: number;
   kind: "video" | "post";
   meta: FeedMeta;
   likeCount: number;
@@ -83,7 +81,8 @@ type Props = {
   onBarMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onBarUp: (e: ReactPointerEvent<HTMLDivElement>, cancelled?: boolean) => void;
   pickEp: (ep: number) => void;
-  go: (delta: number) => void;
+  desktopNext: { disabled: boolean; title: string };
+  onNext: () => void;
   togglePip: () => Promise<void>;
   lockControls: () => void;
   toggleFull: () => void;
@@ -101,10 +100,10 @@ export function FeedPlayerShellChrome({
   isDesktop, active, fs, idle, rotated, vpLandscape, theater, setTheater, fullscreen, controlsLocked,
   paused, duration, rate, setRate, effRate, gestureCue, lockedRate, onUnlockSpeed,
   muted, setMuted, volume, setVolume, swipeEp, setSwipeEp, preferHevc, setPreferHevc, portraitFit, setPortraitFit,
-  playKey, curId, curEp, index, effectiveLength, kind, meta, likeCount, collectCount, episodes, related,
+  playKey, curId, curEp, kind, meta, likeCount, collectCount, episodes, related,
   follows, followPending, post, articleHtml, panel, setPanel,
   scrub, barPct, onBarDown, onBarMove, onBarUp,
-  pickEp, go, togglePip, lockControls, toggleFull, exitFs,
+  pickEp, desktopNext, onNext, togglePip, lockControls, toggleFull, exitFs,
   onFollow, openTag, openTagMenu, closePanels, pushPage, toast,
 }: Omit<Props, "clean">) {
   const { capabilities } = useStore();
@@ -146,8 +145,8 @@ export function FeedPlayerShellChrome({
           seekEnabled={active && !controlsLocked}
           seekKey={playKey}
           dockInset={panel ? 372 : 0}
-          nextDisabled={!(swipeEp && episodes.some((e) => e.ep_num === curEp + 1)) && index >= effectiveLength - 1}
-          nextTitle={swipeEp && episodes.some((e) => e.ep_num === curEp + 1) ? tr("下一集 ↓") : tr("下一部 ↓")}
+          nextDisabled={desktopNext.disabled}
+          nextTitle={desktopNext.title}
           swipeEp={swipeEp}
           onToggleSwipe={() => { const next = !swipeEp; setSwipeEp(next); toast(next ? tr("上下划切集已开启") : tr("上下划切集已关闭"), "info", "playback-hint"); }}
           onToggle={() => videoRef.current?.toggle()}
@@ -160,17 +159,7 @@ export function FeedPlayerShellChrome({
           onLock={lockControls}
           onTheater={() => setTheater((v) => !v)}
           onFullscreen={toggleFull}
-          onNext={() => {
-            if (swipeEp) {
-              const nx = episodes.find((e) => e.ep_num === curEp + 1);
-              if (nx) {
-                pickEp(nx.ep_num);
-                toast(tr("第 {0}集{1}", nx.ep_num, episodes.length ? ` / ${episodes.length}` : ""), "info", "playback-hint");
-                return;
-              }
-            }
-            go(1);
-          }}
+          onNext={onNext}
         />
       )}
 

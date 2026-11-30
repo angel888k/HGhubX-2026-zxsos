@@ -7,12 +7,15 @@ import {
 } from "../../shared/lib/fullscreen";
 import { useFsOrientation } from "../playback/useFsOrientation";
 import type { VideoHandle } from "../playback";
+import type { Detail } from "../../shared/api/types";
 import type { Toast } from "../../shared/model/store";
 import { resolveFullscreenEpisodeSwipe } from "./fullscreenEpisodeSwipe";
 import { tr } from "../../shared/i18n";
 
 export type PinchState = { d0: number; mx0: number; my0: number; s0: number; x0: number; y0: number };
 export type FeedPanel = "episodes" | "comments" | "article" | "detail" | "more" | null;
+
+type DesktopStep = { kind: "episode"; ep: number } | { kind: "video" } | { kind: "blocked"; message: string };
 
 type Args = {
   playerRootRef: RefObject<HTMLDivElement | null>;
@@ -36,7 +39,8 @@ type Args = {
   curIdHint?: number;
   epMap: Record<number, number>;
   setEpMap: Dispatch<SetStateAction<Record<number, number>>>;
-  episodesByVideo: Record<number, number>;
+  details: Partial<Record<number, Detail>>;
+  canSelectEpisodes: boolean;
   setPanel: Dispatch<SetStateAction<FeedPanel>>;
   onNearEnd?: () => void;
   toast?: (msg: string, icon?: Toast["icon"], tag?: string) => void;
@@ -44,7 +48,7 @@ type Args = {
 
 export function useFeedViewport({
   playerRootRef, boxRef, videoRef, pinchRef, videoIds, effectiveVideoIds, startIndex, mode, kind, active, isItemAllowed,
-  isDesktop, fs, setFs, setClean, paused, wake, swipeEp, epMap, setEpMap, episodesByVideo, setPanel, onNearEnd, toast,
+  isDesktop, fs, setFs, setClean, paused, wake, swipeEp, epMap, setEpMap, details, canSelectEpisodes, setPanel, onNearEnd, toast,
 }: Args) {
   const [position, setPosition] = useState(() => ({ id: videoIds[startIndex], index: startIndex }));
   const index = useMemo(() => {
@@ -98,7 +102,13 @@ export function useFeedViewport({
 
   const curId = effectiveVideoIds[index];
   const allowed = isItemAllowed(curId);
-  const totalEpisodes = curId !== undefined ? (episodesByVideo[curId] ?? 0) : 0;
+  const episodes = curId !== undefined ? details[curId]?.episodes : undefined;
+  const totalEpisodes = episodes?.length ?? 0;
+  const currentEpisode = curId !== undefined ? epMap[curId] || 1 : 1;
+  const desktopEpisodeIndex = useMemo(
+    () => isDesktop ? episodes?.findIndex((ep) => ep.ep_num === currentEpisode) ?? -1 : -1,
+    [isDesktop, episodes, currentEpisode],
+  );
 
   /* 移动画面上的纵划由手势 hook 在抬手时判定，优先切集还是切剧取决于设置。
      这里仍处理列表平滑定位、桌面滚动和画面以外的列表滚动。 */
@@ -225,9 +235,33 @@ export function useFeedViewport({
     el.scrollTo({ top: next * el.clientHeight, behavior: "smooth" });
   }, [boxRef, fs, index, effectiveVideoIds.length, resolveSwipe]);
 
-  /* 统一的上下切换：swipeEp 开启且为多集视频时优先切集，否则切剧。
-     桌面端滚轮/触控板、键盘 ↑↓ 与右侧按钮都走这里，和移动端上下划手势保持一致。 */
+  const resolveDesktopStep = useCallback((dir: number, inFullscreen: boolean): DesktopStep => {
+    // Fullscreen on desktop has always kept a multi-episode video in its series.
+    const episodeMode = swipeEp || (inFullscreen && (!episodes || totalEpisodes > 1));
+    if (kind !== "video" || curId === undefined || !canSelectEpisodes || !episodeMode) return { kind: "video" };
+    if (!episodes) return { kind: "blocked", message: tr("选集暂不可用") };
+    if (!totalEpisodes) return { kind: "video" };
+    if (desktopEpisodeIndex < 0) return { kind: "blocked", message: tr("请先选集") };
+    const next = episodes[desktopEpisodeIndex + dir];
+    if (next) return { kind: "episode", ep: next.ep_num };
+    if (inFullscreen) {
+      return { kind: "blocked", message: dir < 0 ? tr("当前已是第一集") : tr("当前已是最后一集") };
+    }
+    return { kind: "video" };
+  }, [swipeEp, kind, curId, canSelectEpisodes, episodes, totalEpisodes, desktopEpisodeIndex]);
+
   const stepDir = useCallback((dir: number) => {
+    if (isDesktop) {
+      const step = resolveDesktopStep(dir, fs || fullscreenRef.current);
+      if (step.kind === "video") go(dir);
+      else if (step.kind === "blocked") toast?.(step.message, "info", "playback-hint");
+      else if (curId !== undefined) {
+        setEpMap((m) => ({ ...m, [curId]: step.ep }));
+        setPanel(null);
+        toast?.(tr("第 {0}集{1}", step.ep, ` / ${totalEpisodes}`), "info", "playback-hint");
+      }
+      return;
+    }
     if ((fs || fullscreenRef.current) && kind === "video" && curId !== undefined && (swipeEp || totalEpisodes > 1)) {
       const ep = epMap[curId] || 1;
       const result = resolveFullscreenEpisodeSwipe(ep, totalEpisodes, dir === 1 ? -1 : 1);
@@ -253,7 +287,7 @@ export function useFeedViewport({
       }
     }
     go(dir);
-  }, [fs, swipeEp, kind, epMap, curId, totalEpisodes, setEpMap, setPanel, go, toast]);
+  }, [isDesktop, resolveDesktopStep, fs, swipeEp, kind, epMap, curId, totalEpisodes, setEpMap, setPanel, go, toast]);
 
   /* 桌面端开启「上下划切集」或处于全屏时，拦截播放区滚轮/触控板纵向滚动并转为 stepDir：
      桌面端 touch-action:none 不影响 wheel 事件，若不拦截会直接驱动 boxRef 原生纵向切剧。 */
@@ -292,16 +326,19 @@ export function useFeedViewport({
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [boxRef, isDesktop, active, fullscreen, swipeEp, kind]);
+  }, [boxRef, isDesktop, active, allowed, fullscreen, swipeEp, kind]);
 
-  const canStep = useCallback((dir: number) => {
-    if (swipeEp && kind === "video" && curId !== undefined) {
-      const ep = epMap[curId] || 1;
-      if (dir === 1 ? (totalEpisodes > 1 && ep < totalEpisodes) : ep > 1) return true;
-    }
-    const next = index + dir;
-    return next >= 0 && next < effectiveVideoIds.length;
-  }, [swipeEp, kind, curId, epMap, totalEpisodes, index, effectiveVideoIds.length]);
+  const hasAdjacentVideo = (dir: number) => index + dir >= 0 && index + dir < effectiveVideoIds.length;
+  const canStep = (dir: number) => {
+    const step = resolveDesktopStep(dir, fs || fullscreen);
+    return step.kind === "episode" || (step.kind === "video" && hasAdjacentVideo(dir));
+  };
+  const nextStep = isDesktop ? resolveDesktopStep(1, fs || fullscreen) : null;
+  const desktopNext = {
+    disabled: !nextStep || nextStep.kind === "blocked" || (nextStep.kind === "video" && !hasAdjacentVideo(1)),
+    title: nextStep?.kind === "blocked" ? nextStep.message
+      : nextStep?.kind === "episode" ? tr("下一集 ↓") : tr("下一部 ↓"),
+  };
 
   /* 进出全屏：iOS 会在这时把播放打断，过渡期多补几次 play()（用户主动暂停时不恢复） */
   const pausedRef = useRef(paused);
@@ -540,6 +577,7 @@ export function useFeedViewport({
     go,
     stepDir,
     canStep,
+    desktopNext,
     toggleFull,
     enterFs,
     exitFs,
