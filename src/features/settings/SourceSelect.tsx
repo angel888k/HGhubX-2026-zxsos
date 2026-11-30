@@ -35,7 +35,7 @@ function ChoiceList({ label, value, groups, onPick }: Pick<SourceSelectProps, "l
   }, []);
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     const items = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? []);
     if (!items.length) return;
@@ -91,7 +91,7 @@ export const SourceSelect = forwardRef<HTMLButtonElement, SourceSelectProps>(fun
         event.currentTarget.focus({ preventScroll: true });
         openPicker();
       }} onKeyDown={event => {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
           openPicker();
