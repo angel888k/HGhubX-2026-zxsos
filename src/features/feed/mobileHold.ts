@@ -1,110 +1,50 @@
-import { triggerHaptic } from "../../shared/lib/haptics";
+export const HOLD_DELAY_MS = 280;
+export const DOUBLE_TAP_MS = 230;
+export const TAP_JUMP_SECS = 10;
+export const REWIND_SPEED = 3;
+export const SIDE_ZONE_FRACTION = 0.30;
+export type GestureZone = "left" | "center" | "right";
+export type SpeedLockTarget = { x: number; y: number; width: number; height: number };
+export type MobileGestureCue =
+  | { kind: "jump"; zone: "left" | "right"; seconds: number }
+  | { kind: "rewind"; target: number }
+  | { kind: "fast"; rate: number; lock: SpeedLockTarget | null; armed: boolean };
 
-export const HOLD_DELAY_MS = 260;
-/** 默认全屏加速滑轨（1.5×~6×），全屏任意位置长按起手 2×。 */
-export const HOLD_FAST_STEPS = [1.5, 2, 3, 4, 6] as const;
-/** 开启「长按左半屏减速」后的连续加减速滑轨：去掉 1× 停顿档，左半屏起手 0.5×、右半屏起手 2×。 */
-export const HOLD_SPEED_STEPS = [0.5, 0.75, 1.5, 2, 3, 4, 6] as const;
-export const HOLD_SLOW_START = 0.5;
-export const HOLD_FAST_START = 2;
-/** 跨中线切入减速/加速区的首档落点，保证从加速区直拖入减速区（及反向）无 1× 停顿且不残留高档余量。 */
-export const HOLD_SLOW_EDGE = 0.75;
-export const HOLD_FAST_EDGE = 1.5;
-/** 每累计横向滑动 52px 换一档（增量累计，来回滑可升可降）。 */
-export const HOLD_STEP_DISTANCE = 52;
-/** 中线两侧防抖迟滞（±12px），避免手指停在中线微抖反复翻区。 */
-export const HOLD_ZONE_HYSTERESIS = 12;
-export type HoldZone = "fast" | "slow" | "menu";
-export type HoldMenuBounds = { left: number; top: number; size: number };
 export type HoldRotation = 0 | 90;
 export type HoldRect = { left: number; top: number; width: number; height: number };
 
-export function holdSpeedSteps(allowSlow: boolean): readonly number[] {
-  return allowSlow ? HOLD_SPEED_STEPS : HOLD_FAST_STEPS;
-}
-
-/** Invert the player's clockwise CSS rotation. Native landscape is already in
- * player coordinates and uses rotation=0. Use this for both gestures and guides.
- */
+/** Invert the CSS-rotated landscape stage; native landscape is already in player coordinates. */
 export function getHoldPoint(clientX: number, clientY: number, rect: HoldRect, rotation: HoldRotation = 0) {
   return rotation === 90
     ? { x: clientY - rect.top, y: rect.left + rect.width - clientX, width: rect.height, height: rect.width }
     : { x: clientX - rect.left, y: clientY - rect.top, width: rect.width, height: rect.height };
 }
-/** 一次长按内的换挡状态：当前档位 + 增量滑动余量 + 本次是否允许减速。 */
-export type HoldSpeed = { rate: number; lastX: number; travel: number; allowSlow: boolean };
 
-export function createHoldSpeed(x: number, initialRate: number = HOLD_FAST_START, allowSlow = false): HoldSpeed {
-  const steps = holdSpeedSteps(allowSlow);
-  const rate = steps.includes(initialRate) ? initialRate : HOLD_FAST_START;
-  return { rate, lastX: x, travel: 0, allowSlow };
+export function getGestureZone(x: number, width: number): GestureZone {
+  if (!Number.isFinite(x) || !Number.isFinite(width) || width <= 0) return "center";
+  const position = x / width;
+  return position < SIDE_ZONE_FRACTION ? "left" : position > 1 - SIDE_ZONE_FRACTION ? "right" : "center";
 }
 
-/** 累计横向增量换挡；开启减速时跨过屏幕中线无感跨区切入减速/加速；档位变化时震动一次并返回新档位，否则返回 null。 */
-export function shiftHoldSpeed(s: HoldSpeed, x: number, width = 0): number | null {
-  if (!Number.isFinite(x)) return null;
-  const prevX = s.lastX;
-  const dx = x - prevX;
-  s.lastX = x;
-
-  const w = dimension(width);
-  if (s.allowSlow && w > 0) {
-    const mid = w * 0.5;
-    const slowLine = mid - HOLD_ZONE_HYSTERESIS;
-    const fastLine = mid + HOLD_ZONE_HYSTERESIS;
-
-    if (prevX > slowLine && x <= slowLine && s.rate > 1) {
-      const extraLeft = slowLine - x;
-      const next = extraLeft >= HOLD_STEP_DISTANCE ? HOLD_SLOW_START : HOLD_SLOW_EDGE;
-      s.travel = extraLeft >= HOLD_STEP_DISTANCE ? 0 : -extraLeft;
-      s.rate = next;
-      triggerHaptic("tick");
-      return next;
-    }
-
-    if (prevX < fastLine && x >= fastLine && s.rate < 1) {
-      const extraRight = x - fastLine;
-      const fastIdx = HOLD_SPEED_STEPS.indexOf(HOLD_FAST_EDGE);
-      const bonusSteps = Math.trunc(extraRight / HOLD_STEP_DISTANCE);
-      const next = HOLD_SPEED_STEPS[Math.min(HOLD_SPEED_STEPS.length - 1, fastIdx + bonusSteps)];
-      s.travel = extraRight - bonusSteps * HOLD_STEP_DISTANCE;
-      s.rate = next;
-      triggerHaptic("tick");
-      return next;
-    }
-  }
-
-  s.travel += dx;
-  const stepsDelta = Math.trunc(s.travel / HOLD_STEP_DISTANCE);
-  if (!stepsDelta) return null;
-  s.travel -= stepsDelta * HOLD_STEP_DISTANCE;
-  const stepsList = holdSpeedSteps(s.allowSlow);
-  const i = stepsList.indexOf(s.rate);
-  const base = i === -1 ? stepsList.indexOf(HOLD_FAST_START) : i;
-  const next = stepsList[Math.min(stepsList.length - 1, Math.max(0, base + stepsDelta))];
-  if (next === s.rate) { s.travel = 0; return null; }
-  s.rate = next;
-  triggerHaptic("tick");
-  return next;
+export function clampGestureSeek(time: number, duration: number) {
+  // The player treats the last 0.3s as an ended fallback; side taps must not directly trigger it.
+  return Math.max(0, Math.min(duration - 0.4, time));
 }
 
-const dimension = (value: number) => Number.isFinite(value) && value > 0 ? value : 0;
-
-/** CSS-pixel square shared by hit testing and the first-visit guide. */
-export function getHoldMenuBounds(width: number, height: number): HoldMenuBounds {
-  const w = dimension(width), h = dimension(height);
-  const short = Math.min(w, h);
-  const size = Math.min(short, 112, Math.max(80, short * 0.26));
-  return { left: (w - size) / 2, top: (h - size) / 2, size };
+/** Keep the lock within thumb reach, above the starting point and inside the player. */
+export function getSpeedLockTarget(x: number, y: number, width: number, height: number): SpeedLockTarget | null {
+  const upper = Math.min(92, height * 0.23);
+  if (y < upper + 36 || width < 220) return null;
+  const size = Math.min(144, Math.max(100, width * .27));
+  return {
+    x: Math.min(width - size / 2 - 12, x),
+    y: Math.max(upper, y - Math.min(120, Math.max(68, height * .20))),
+    width: size,
+    height: 52,
+  };
 }
 
-/** x/y are in player coordinates (after getHoldPoint), including in landscape.
- * Default (allowSlow=false): whole screen starts at 2x fast hold across 1.5x..6x.
- * Optional (allowSlow=true): right half starts at 2x and left half starts at 0.5x across 0.5x..6x.
- */
-export function getHoldZone(x: number, y: number, width: number, height: number, allowSlow = false): HoldZone {
-  const w = dimension(width), h = dimension(height);
-  if (!w || !h || !Number.isFinite(x) || !Number.isFinite(y)) return "menu";
-  if (!allowSlow) return "fast";
-  return x >= w * 0.5 ? "fast" : "slow";
+export function hitSpeedLock(target: SpeedLockTarget | null, x: number, y: number, startY: number) {
+  return !!target && startY - y >= 32
+    && Math.abs(target.x - x) <= target.width / 2 && Math.abs(target.y - y) <= target.height / 2;
 }

@@ -112,7 +112,7 @@ async function balanceVolumeChecks(page) {
   // the shared AudioContext and attaches the media-element source exactly once.
   await page.addInitScript(() => {
     localStorage.setItem("hghubx_app_v1", JSON.stringify({ balanceVolume: true }));
-    localStorage.setItem("hghubx_mobile_hold_guide_v1", "1");
+    localStorage.setItem("hghubx_mobile_hold_guide_v2", "1");
   });
   await loadPlayer(page);
   await page.getByRole("button", { name: "取消静音", exact: true }).click();
@@ -228,7 +228,7 @@ async function gestureChecks(page) {
     window.__TAURI_INTERNALS__ = { invoke: async () => null };
   });
   await page.goto(`${report.ui}/tests/player-seek.html?diagnostics=1&swipe-ep=1&proxy=${encodeURIComponent(report.media)}`);
-  const guide = page.getByRole("dialog", { name: "视频长按操作提示", exact: true });
+  const guide = page.getByRole("dialog", { name: "播放手势", exact: true });
   await guide.waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelector("video")?.paused);
   await guide.getByRole("button", { name: "知道了", exact: true }).click();
@@ -239,7 +239,7 @@ async function gestureChecks(page) {
     const surface = document.querySelector('video').parentElement.parentElement;
     const bounds = surface.getBoundingClientRect();
     for (const type of ['pointerdown','pointerup']) surface.dispatchEvent(new PointerEvent(type, {
-      bubbles:true, pointerId:91, pointerType:'touch', button:0, clientX:bounds.x+100, clientY:bounds.y+100,
+      bubbles:true, pointerId:91, pointerType:'touch', button:0, clientX:bounds.x+bounds.width/2, clientY:bounds.y+bounds.height/2,
     }));
   });
   const clean = () => page.locator('.player-root').getAttribute('data-clean');
@@ -281,17 +281,17 @@ async function gestureChecks(page) {
     surface.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 92, pointerType: 'touch', button: 0, clientX: bounds.x + 220, clientY: bounds.y + 220 }));
   });
   await page.waitForFunction(() => !document.querySelector('[data-seek-bar]')?.dataset.scrubbing);
-  // 默认关闭「长按左半屏减速」时，长按屏幕左侧同样触发临时加速（2x），且无锁定胶囊。
+  // 右侧临时加速可见锁定目标，原地松手不应锁定或保留倍速。
   const holdBox = await page.locator('[data-mobile-hold-target]').first().boundingBox();
   assert(holdBox, 'Gesture surface must expose a hold target');
-  const holdPoint = { x: holdBox.x + holdBox.width * .22, y: holdBox.y + holdBox.height * .28 };
+  const holdPoint = { x: holdBox.x + holdBox.width * .80, y: holdBox.y + holdBox.height * .48 };
   await page.evaluate(({ x, y }) => {
     const surface = document.querySelector('[data-mobile-hold-target]');
     surface.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 94, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y }));
   }, holdPoint);
   await page.waitForFunction(() => document.querySelector('video')?.playbackRate > 1.5);
-  assert.equal(await page.getByText(/移入此处锁定|松手即可锁定|已锁定 · 点按解除/).count(), 0,
-    'Speed-lock capsule and its prompts must be removed');
+  assert.equal(await page.locator('[data-speed-lock-target][data-armed="false"]').count(), 1,
+    'Holding at the original point offers a lock target without arming it');
   await page.evaluate(({ x, y }) => {
     const surface = document.querySelector('[data-mobile-hold-target]');
     surface.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 94, pointerType: 'touch', isPrimary: true, button: 0, buttons: 0, clientX: x, clientY: y }));
@@ -362,7 +362,7 @@ async function gestureChecks(page) {
 async function fullscreenIdentityCheck(page) {
   await page.addInitScript(() => {
     const windows = new URLSearchParams(location.search).has("windows-fs");
-    localStorage.setItem("hghubx_mobile_hold_guide_v1", "1");
+    localStorage.setItem("hghubx_mobile_hold_guide_v2", "1");
     if (windows) Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36" });
     window.__fullscreenCommands = [];
     window.__elementFullscreenRequests = 0;
@@ -621,7 +621,7 @@ async function episodeToastChecks(page, dir) {
 async function superResolutionChecks(page, dir) {
   // The fixture is a 320x180 HLS stream. The mobile portrait viewport must
   // still upscale it into the overlay instead of silently falling back.
-  await page.addInitScript(() => localStorage.setItem("hghubx_mobile_hold_guide_v1", "1"));
+  await page.addInitScript(() => localStorage.setItem("hghubx_mobile_hold_guide_v2", "1"));
   await loadPlayer(page, false, "&sr=1");
   const guideDone = page.locator(".mobile-hold-guide-done").first();
   if (await guideDone.count()) {
@@ -695,7 +695,7 @@ async function superResolutionQualityChecks(page, dir, variant = "fsr", detailGa
   // A 2x display is FSR1's normal operating range. Keep the wrapper at 640x360
   // so the canvas is 1:1 with CSS pixels; otherwise the browser scales the
   // canvas again and hides the actual FSR result.
-  await page.addInitScript(() => localStorage.setItem("hghubx_mobile_hold_guide_v1", "1"));
+  await page.addInitScript(() => localStorage.setItem("hghubx_mobile_hold_guide_v2", "1"));
   await loadPlayer(page, false, `&sr=${variant}${detailGain !== 1 ? `&srgain=${detailGain}` : ""}${portraitContrast !== 0 ? `&srcontrast=${portraitContrast}` : ""}${deblock !== 0 ? `&srdeblock=${deblock}` : ""}${grain !== 0 ? `&srgrain=${grain}` : ""}${faceMask !== 0 ? `&srmask=${faceMask}` : ""}`);
   await page.evaluate(() => {
     const root = document.querySelector("[data-player-fixture]");
@@ -869,7 +869,7 @@ async function portraitFitChecks(page, dir) {
   const objectFit = () => page.locator("video").evaluate(v => getComputedStyle(v).objectFit);
 
   await open(report.portraitMedia);
-  const guide = page.getByRole("dialog", { name: "视频长按操作提示", exact: true });
+  const guide = page.getByRole("dialog", { name: "播放手势", exact: true });
   await guide.waitFor({ state: "visible" });
   await guide.getByRole("button", { name: "知道了", exact: true }).click();
   await guide.waitFor({ state: "hidden" });
