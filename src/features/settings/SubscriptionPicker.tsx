@@ -8,6 +8,7 @@ import {
 } from "../../shared/api/api";
 import { N_, tr } from "../../shared/i18n";
 import { Button, Input } from "../../shared/ui/ios/controls";
+import SourceCheckbox from "./SourceCheckbox";
 
 const PROBE_BATCH_SIZE = 6;
 const SUBSCRIPTION_ACTION = "min-h-11 max-w-full text-[13px] font-medium";
@@ -289,16 +290,14 @@ export default function SubscriptionPicker({
           return (
             <label
               key={item.id}
-              className={`flex items-center gap-2.5 px-2.5 py-2 rounded-(--r-sm) cursor-pointer select-none transition-colors ${
+              className={`flex min-h-11 items-center gap-2.5 px-2.5 py-2 rounded-(--r-sm) cursor-pointer select-none transition-colors ${
                 checked ? "bg-primary/15 ring-1 ring-primary/40" : "bg-s3/70 hover:bg-s3"
               }`}
             >
-              <input
-                type="checkbox"
+              <SourceCheckbox
                 checked={checked}
                 disabled={busy}
                 onChange={() => toggle(item.id)}
-                className="w-4 h-4 shrink-0 accent-primary"
               />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">

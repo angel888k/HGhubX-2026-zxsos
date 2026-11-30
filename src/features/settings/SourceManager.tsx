@@ -12,6 +12,7 @@ import { getLocale, tr } from "../../shared/i18n";
 import { pasteText } from "../../shared/lib/clipboard";
 import { buildDemoOfflinePackageJson, isDemoOfflineSource } from "../../shared/lib/demoSource";
 import { STORAGE_KEYS } from "../../shared/storage/storage";
+import SourceCheckbox from "./SourceCheckbox";
 import { SourceGroupsPanel, SourceOrganizationFields } from "./SourceOrganizationPanel";
 import { SourceSelect } from "./SourceSelect";
 import {
@@ -535,16 +536,15 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
               return (
                 <label
                   key={src.id}
-                  className={`flex items-center gap-2.5 rounded-(--r-md) p-3 cursor-pointer select-none transition-colors ${
+                  className={`flex min-h-11 items-center gap-2.5 rounded-(--r-md) p-3 cursor-pointer select-none transition-colors ${
                     checked ? "bg-danger/10 ring-1 ring-danger/40" : src.active ? "bg-s3/80 ring-1 ring-primary/40" : "bg-s2"
                   }`}
                 >
-                  <input
-                    type="checkbox"
+                  <SourceCheckbox
                     checked={checked}
                     disabled={sourceActionsBusy}
                     onChange={() => toggleSelect(src.id)}
-                    className="w-4 h-4 shrink-0 accent-danger"
+                    tone="danger"
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
