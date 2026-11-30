@@ -266,12 +266,12 @@ export default function LinePicker({ open, onClose }: { open: boolean; onClose: 
           ))}
         </Surface>
 
-        <div className="text-[12px] text-dim leading-relaxed px-1 mt-4">{tr("切换后立即生效。这里的「检测」只探这一次； 日常的自动选线在 设置 → 网络 → 自动选择线路。")}</div>
+        <div className="text-[12px] text-dim leading-relaxed px-1 mt-4">{tr("切换后立即生效。这里的「检测」只探这一次； 日常的自动选线在 设置 → 视频源与连接 → 自动选择线路。")}</div>
       </div>
     </div>
   );
 
   return isMobile
-    ? <Sheet open={open} onClose={close} label={tr("选择播放源")}>{body}</Sheet>
-    : <Modal open={open} onClose={close} label={tr("选择播放源")} width={460}>{body}</Modal>;
+    ? <Sheet open={open} onClose={close} label={tr("选择播放线路")}>{body}</Sheet>
+    : <Modal open={open} onClose={close} label={tr("选择播放线路")} width={460}>{body}</Modal>;
 }

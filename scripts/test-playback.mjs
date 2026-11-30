@@ -901,7 +901,7 @@ async function ambientGlowChecks(page) {
     await settings.waitFor({ state: "visible" });
     await settings.getByRole("button", { name: "播放设置", exact: true }).click();
     await page.waitForFunction(() => {
-      const panel = document.querySelector("#settings-播放");
+      const panel = document.querySelector("#settings-playback");
       return panel && !panel.querySelector("[hidden]");
     });
     return settings;
@@ -1080,7 +1080,7 @@ async function seekChecks(page, legacy) {
   await clickProgress(page, .1);
   assert.equal((await getLogs(page)).length, 0, "Default-off must not record seeks");
   await page.getByRole("button", { name: "诊断设置", exact: true }).click();
-  const diagnostics = page.getByRole("button", { name: "播放诊断设置", exact: true });
+  const diagnostics = page.getByRole("button", { name: "诊断与日志设置", exact: true });
   assert.equal(await diagnostics.getAttribute("aria-expanded"), "false");
   await diagnostics.click();
   assert.equal(await diagnostics.getAttribute("aria-expanded"), "true");
