@@ -282,6 +282,8 @@ async function gestureChecks(page) {
   });
   await page.waitForFunction(() => !document.querySelector('[data-seek-bar]')?.dataset.scrubbing);
   // 右侧临时加速可见锁定目标，原地松手不应锁定或保留倍速。
+  await centerPlay.click();
+  await page.waitForFunction(() => !document.querySelector("video").paused);
   const holdBox = await page.locator('[data-mobile-hold-target]').first().boundingBox();
   assert(holdBox, 'Gesture surface must expose a hold target');
   const holdPoint = { x: holdBox.x + holdBox.width * .80, y: holdBox.y + holdBox.height * .48 };
