@@ -22,7 +22,7 @@ import { isBalanceVolumeSupported } from "../playback/balanceVolume";
 import { PictureEnhanceSetting } from "../playback/PictureEnhanceSetting";
 import SkipIntroOutroSetting from "./SkipIntroOutroSetting";
 import { useContentPreferences } from "../../shared/model/contentPreferences";
-import { IBack, IBoltF, IBroom, IChevR, ICompress, IFileText, IFilm, IFilter, IGlobe, IHeart, IHome, IInfo, ILink, ILockF, IMoon, IRefresh, IScan, IShare, ISpark, ISun, IVol, IVolMute, Logo } from "../../shared/ui/icons";
+import { IBack, IBoltF, IBroom, IChevR, ICompress, IFileText, IFilm, IFilter, IGlobe, IHeart, IInfo, ILink, ILockF, IMoon, IRefresh, IScan, IShare, ISpark, ISun, IVol, IVolMute, Logo } from "../../shared/ui/icons";
 import { LOCALE_OPTIONS, N_, setLocale, tr, useLocale, type Locale } from "../../shared/i18n";
 import { setSystemFont, useSystemFont } from "../../shared/ui/systemFont";
 
@@ -37,7 +37,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
   const hapticLevel = useHapticLevel();
   const systemFont = useSystemFont();
   const [localeBusy, setLocaleBusy] = useState(false);
-  const { theme, themePreference, setTheme, favs, history, muteOnStartup, setMuteOnStartup, preferHevc, setPreferHevc, balanceVolume, setBalanceVolume, fsIdleSecs, setFsIdleSecs, startupTab, setStartupTab, ambientGlow, setAmbientGlow, skipIntroSecs, skipOutroSecs, holdSlowEnabled, setHoldSlowEnabled, oledGuard, setOledGuard, strictSecurity, strictSecurityReady, securityPending, cliRelaxed, setStrictSecurity, toast, capabilities, activeSource, stack } = useStore();
+  const { theme, themePreference, setTheme, favs, history, muteOnStartup, setMuteOnStartup, preferHevc, setPreferHevc, balanceVolume, setBalanceVolume, fsIdleSecs, setFsIdleSecs, startupTab, setStartupTab, ambientGlow, setAmbientGlow, skipIntroSecs, skipOutroSecs, holdSlowEnabled, setHoldSlowEnabled, oledGuard, setOledGuard, strictSecurity, strictSecurityReady, securityPending, setStrictSecurity, toast, capabilities, activeSource, stack } = useStore();
   const { preferences: contentPrefs } = useContentPreferences();
   const [scrolled, setScrolled] = useState(false);
   const canCategory = capabilities.catalog.categories || capabilities.catalog.tags || capabilities.catalog.rankings || capabilities.catalog.authors || capabilities.posts || Boolean(activeSource?.catalog?.channels?.some((c) => (c.kind === "post" ? capabilities.posts : capabilities.catalog.categories)));
@@ -240,7 +240,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               <span className="ios-setting-icon"><IFileText size={16} /></span>
               <div className="flex-1 min-w-0">
                 <div className="text-[14px] text-on">{tr("使用系统字体")}</div>
-                <div className="text-[12px] text-mut">{tr("开启后优先跟随系统默认界面字体，停用应用内置字体回退链")}</div>
+                <div className="text-[12px] text-mut">{tr("开启后使用系统默认界面字体")}</div>
               </div>
               <Toggle desktop on={systemFont} onChange={(on) => {
                 if (!setSystemFont(on)) toast(tr("字体已生效，保存失败，请重试"), "info");
@@ -268,11 +268,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
 
           {section(N_("播放"), <IFilm size={16} />, `${startupSummary}${preferHevc ? ` · ${tr("优先高清")}` : ""}${skipIntroSecs > 0 ? ` · ${tr("片头 {0}秒", skipIntroSecs)}` : ""}${skipOutroSecs > 0 ? ` · ${tr("片尾 {0}秒", skipOutroSecs)}` : ""}`, <>
             <div className="ios-settings-row flex-wrap">
-              <span className="ios-setting-icon"><IHome size={16} /></span>
-              <div className="flex-1 min-w-0">
-                <div className="text-[14px] text-on">{tr("启动时打开的页面")}</div>
-                <div className="text-[12px] text-mut">{tr("下次启动生效；选非首页可避免开机自动播放、打乱观看历史")}</div>
-              </div>
+              <div className="w-full text-[14px] text-on">{tr("启动时打开的页面")}</div>
               <SegmentedControl className="w-full" aria-label={tr("启动时打开的页面")} activeIndex={Math.max(0, startupTabs.findIndex(([value]) => value === startupTab))}>
                 {startupTabs.map(([value, label]) => (
                   <Button key={value} type="button" aria-pressed={startupTab === value} onClick={() => setStartupTab(value)}>{label}</Button>
@@ -325,7 +321,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               <span className="ios-setting-icon"><IMoon size={16} /></span>
               <div className="flex-1 min-w-0">
                 <div className="text-[14px] text-on">{tr("OLED 防烧屏")}</div>
-                <div className="text-[12px] text-mut">{tr("播放时自动淡化静态控件并微移像素，暂停或静止 3 分钟后暗屏护眼（正常播放绝不黑屏）")}</div>
+                <div className="text-[12px] text-mut">{tr("播放时淡化静态控件；暂停或静止 3 分钟后自动暗屏")}</div>
               </div>
               <Toggle desktop on={oledGuard} onChange={setOledGuard} label={tr("OLED 防烧屏")} />
             </div>
@@ -333,7 +329,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               <span className="ios-setting-icon"><ICompress size={16} /></span>
               <div className="flex-1 min-w-0">
                 <div className="text-[14px] text-on">{tr("全屏无操作自动隐藏控件")}</div>
-                <div className="text-[12px] text-mut">{tr("全屏播放时控件闲置后自动隐藏，单击画面可再显示")}</div>
+                <div className="text-[12px] text-mut">{tr("轻点画面可重新显示控件")}</div>
               </div>
               <SegmentedControl className="w-full" aria-label={tr("全屏无操作自动隐藏控件")} activeIndex={[0, 3, 5, 10].indexOf(fsIdleSecs)}>
                 {([[0, tr("关")], [3, tr("3秒")], [5, tr("5秒")], [10, tr("10秒")]] as const).map(([secs, label]) => (
@@ -448,9 +444,9 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               <div className="flex-1 min-w-0">
                 <div className="text-[14px] text-on">{tr("严格安全模式")}</div>
                 <div className="text-[12px] text-mut">
-                  {cliRelaxed
-                    ? tr("已由启动参数 --no-strict 切换为兼容模式；可手动重新开启")
-                    : tr("默认开启，防上游投毒与内网探测；若导致正文或特殊代理异常可关闭（或用 --no-strict 启动）")}
+                  {strictSecurityReady && !strictSecurity
+                    ? tr("当前为兼容模式，可重新开启保护")
+                    : tr("为外部内容和网络请求提供额外保护")}
                 </div>
               </div>
               <Toggle desktop
@@ -458,7 +454,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
                 disabled={!strictSecurityReady || securityPending}
                 onChange={(on) => {
                   void setStrictSecurity(on).then(() => {
-                    toast(on ? tr("已开启严格安全模式") : tr("已切换为兼容模式（关闭激进清洗与守卫）"), "info");
+                    toast(on ? tr("已开启严格安全模式") : tr("已切换为兼容模式"), "info");
                   }).catch(() => toast(tr("安全设置保存失败，已保持原模式"), "info"));
                 }}
                 label={tr("严格安全模式")}
@@ -498,7 +494,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               <span className="ios-setting-icon"><ILink size={16} /></span>
               <div className="flex-1">
                 <div className="text-[14px] text-on">{diagnosing ? tr("正在诊断…") : tr("网络诊断")}</div>
-                <div className="text-[12px] text-mut">{tr("DNS / TCP / 系统代理 / 源站连通性，一键复制带结论的报告")}</div>
+                <div className="text-[12px] text-mut">{tr("检查连接并复制诊断报告")}</div>
               </div>
               <IChevR size={15} className="text-mut" />
             </Button>
@@ -558,7 +554,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               <span className="ios-setting-icon">{checking ? <Loader label={tr("正在检查更新")} className="size-4" /> : <IRefresh size={16} />}</span>
               <div className="flex-1">
                 <div className="text-[14px] text-on">{tr("检查更新")}</div>
-                <div className="text-[12px] text-mut">{checking ? tr("检查中…") : tr("当前 v{0} · 对比 GitHub Release", APP_VERSION)}</div>
+                <div className="text-[12px] text-mut">{checking ? tr("检查中…") : tr("当前版本 v{0}", APP_VERSION)}</div>
               </div>
               <IChevR size={15} className="text-mut" />
             </Button>
@@ -626,11 +622,9 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
             <Logo size={44} className="shrink-0 rounded-(--r-sm) glow-neon" />
             <div>
               <div className="text-[16px] font-bold text-on leading-tight">HGhubX</div>
-              <div className="text-[12px] text-mut mt-0.5">{tr("HGhubX 客户端 v{0}", APP_VERSION)}</div>
+              <div className="text-[12px] text-mut mt-0.5">v{APP_VERSION}</div>
             </div>
           </div>
-
-          <p className="text-[13px] text-on/70 leading-relaxed mt-4">{tr("基于 Rust + Tauri 2 构建的跨平台客户端，支持 Windows、macOS、Linux、Android 与 iOS。")}</p>
 
           <Surface className="mt-4 rounded-(--r-sm) bg-s3/60 p-3 text-[12px] text-mut leading-relaxed">{tr("仅限符合使用条款的成年人使用；禁止在中国大陆地区下载和传播本软件及相关资源。 第三方内容的权利属于各自权利人，访问内容不代表获得下载或传播授权。")}</Surface>
 

@@ -86,7 +86,8 @@
    观看记录。`swipeEp` 有一个一次性迁移：旧配置的 `false` 是旧默认，不视为用户显式关闭；
    迁移标记写入 `STORAGE_KEYS.swipeEp` 后才不再改用户后来选择的 `false`。`startupTab`
    只接受 `home`/`search`/`category`/`profile`，缺失或非法回退 `home`；启动时以它初始化
-   当前标签页，修改后下次启动生效（#180-1）。
+   当前标签页，修改后下次启动生效（#180-1）。「设置 → 播放 → 启动时打开的页面」只显示标题
+   与视频源支持的页面选项（「首页／搜索／分类／我的」），不另加副标题。
 3. 主题偏好单独存 `STORAGE_KEYS.theme`（`light`/`dark`/`system`）。启动时先应用已保存主题，
    再根据 `prefers-color-scheme` 解析 `system`；解析结果不覆盖偏好本身。写主题失败只忽略，
    不阻塞界面。界面语言单独存 `STORAGE_KEYS.locale`（`zh-CN`/`zh-TW`/`en`），未保存或词典加载失败时

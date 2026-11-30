@@ -132,9 +132,6 @@ export default function TvApp(){
             <h1 className="tv-connect-hero-head">导入视频源</h1>
             <TvLanPushPanel onImported={refreshSourceState} />
             <div className="tv-demo-entry" data-tv-region="source-demo" data-tv-columns="1">
-              <div className="tv-demo-entry-copy">
-                <strong>试用离线示例源</strong>
-              </div>
               <button data-tv-focus="source-try-demo" disabled={demoBusy} onClick={()=>void tryDemoOffline()}>
                 {demoBusy?"载入中…":"试用离线示例源"}
               </button>
