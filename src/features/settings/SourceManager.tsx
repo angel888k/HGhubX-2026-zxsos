@@ -7,10 +7,16 @@ import { formatSourceImportError } from "../../shared/api/errorFormat";
 import { useStore } from "../../shared/model/store";
 import { Button, Input, Surface, TextArea } from "../../shared/ui/ios/controls";
 import { Modal, Sheet } from "../../shared/ui/ui";
-import { ICheck, IClose, ILink, IRefresh, IScan } from "../../shared/ui/icons";
+import { IBack, ICheck, IClose, ILink, IPin, IRefresh, IScan } from "../../shared/ui/icons";
 import { tr } from "../../shared/i18n";
 import { pasteText } from "../../shared/lib/clipboard";
 import { buildDemoOfflinePackageJson, isDemoOfflineSource } from "../../shared/lib/demoSource";
+import { STORAGE_KEYS } from "../../shared/storage/storage";
+import { SourceGroupsPanel, SourceOrganizationFields } from "./SourceOrganizationPanel";
+import {
+  EMPTY_ORGANIZATION, filterOrganizedSources, organizationEntry, readSourceOrganization,
+  SourceOrganizationInputError, updateOrganizationEntry, updateSourceOrganization, type SourceOrganizationUpdate,
+} from "./sourceOrganization";
 import SubscriptionPicker from "./SubscriptionPicker";
 import TvQrSyncModal from "./TvQrSyncModal";
 
@@ -18,6 +24,9 @@ function notifySourceChanged() {
   window.dispatchEvent(new CustomEvent("hg:line-changed"));
   window.dispatchEvent(new CustomEvent("hg:source-changed"));
 }
+
+type OrganizationView = { kind: "groups" } | { kind: "source"; id: string; name: string };
+const ORGANIZATION_BUTTON = "min-h-11 px-3 rounded-(--r-sm) bg-s3 text-[13px] text-on pressable";
 
 export default function SourceManager({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { toast } = useStore();
@@ -30,6 +39,13 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
   const [scanOpen, setScanOpen] = useState(false);
   const [subscription, setSubscription] = useState<SubscriptionPreview | null>(null);
   const [sourceQuery, setSourceQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [organization, setOrganization] = useState(EMPTY_ORGANIZATION);
+  const [organizationError, setOrganizationError] = useState("");
+  const [organizationView, setOrganizationView] = useState<OrganizationView | null>(null);
+  const organizationTrigger = useRef<HTMLButtonElement | null>(null);
+  const organizationTitle = useRef<HTMLHeadingElement>(null);
+  const sourceFilterRef = useRef<HTMLSelectElement>(null);
   const [managing, setManaging] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmBatch, setConfirmBatch] = useState(false);
@@ -50,11 +66,61 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
       setScanOpen(false);
       setSubscription(null);
       setSourceQuery("");
+      setSourceFilter("all");
+      setOrganizationView(null);
+      organizationTrigger.current = null;
       setManaging(false);
       setSelectedIds(new Set());
       setConfirmBatch(false);
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const refresh = () => {
+      try {
+        setOrganization(readSourceOrganization());
+        setOrganizationError("");
+      } catch {
+        setOrganizationError(tr("读取视频源整理设置失败，原数据已保留"));
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEYS.sourceOrganization || event.key === null) refresh();
+    };
+    refresh();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [open]);
+
+  useEffect(() => {
+    if (organizationView) organizationTitle.current?.focus({ preventScroll: true });
+  }, [organizationView]);
+
+  const commitOrganization = (update: SourceOrganizationUpdate) => {
+    try {
+      setOrganization(updateSourceOrganization(update));
+      setOrganizationError("");
+      return "";
+    } catch (e) {
+      return e instanceof SourceOrganizationInputError ? e.message : tr("保存视频源整理设置失败，原设置已保留");
+    }
+  };
+
+  const showOrganizationView = (view: OrganizationView, trigger: HTMLButtonElement) => {
+    organizationTrigger.current = trigger;
+    setOrganizationView(view);
+  };
+  const leaveOrganization = () => {
+    const trigger = organizationTrigger.current;
+    organizationTrigger.current = null;
+    setOrganizationView(null);
+    requestAnimationFrame(() => {
+      if (!trigger?.getClientRects().length) {
+        organizationTitle.current?.focus({ preventScroll: true });
+      } else trigger.focus({ preventScroll: true });
+    });
+  };
 
   const doImport = async () => {
     const raw = draft.trim();
@@ -110,17 +176,12 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
     }
   };
 
-  const visibleSources = useMemo(() => {
-    const list = state?.sources ?? [];
-    const kw = sourceQuery.trim().toLowerCase();
-    if (!kw) return list;
-    return list.filter(
-      (s) =>
-        s.name.toLowerCase().includes(kw) ||
-        s.id.toLowerCase().includes(kw) ||
-        s.origins.some((o) => o.toLowerCase().includes(kw)),
-    );
-  }, [state?.sources, sourceQuery]);
+  const activeFilter = sourceFilter.startsWith("group-") && !organization.groups.some(group => group.id === sourceFilter)
+    ? "all" : sourceFilter;
+  const visibleSources = useMemo(
+    () => filterOrganizedSources(state?.sources ?? [], organization, activeFilter, sourceQuery),
+    [state?.sources, organization, activeFilter, sourceQuery],
+  );
 
   const tryDemoOffline = async () => {
     if (busy) return;
@@ -279,17 +340,29 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
     }
   };
 
+  const panelTitle = organizationView?.kind === "groups" ? tr("管理分组") : organizationView?.name ?? tr("视频源");
+  const closePanel = organizationView ? leaveOrganization : onClose;
   const body = (
     <div className="flex flex-col min-h-0 max-h-[82dvh]">
       <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3.5 border-b border-s3">
         <div className="flex items-center gap-2 min-w-0">
           <ILink size={16} className="text-primary shrink-0" />
-          <h2 className="text-[16px] font-bold text-on truncate">{tr("视频源")}</h2>
+          <h2 ref={organizationTitle} tabIndex={-1} className="text-[16px] font-bold text-on truncate">{panelTitle}</h2>
         </div>
-        <Button onClick={onClose} aria-label={tr("关闭")} className="ios-icon-button"><IClose size={18} /></Button>
+        <Button onClick={closePanel} aria-label={organizationView ? tr("返回") : tr("关闭")} className="ios-icon-button">
+          {organizationView ? <IBack size={18} /> : <IClose size={18} />}
+        </Button>
       </div>
 
-      <div className="flex-1 min-h-0 scroll-y p-4 space-y-4">
+      {organizationView && (
+        <div className="flex-1 min-h-0 scroll-y p-4">
+          {organizationView.kind === "groups"
+            ? <SourceGroupsPanel organization={organization} commit={commitOrganization} />
+            : <SourceOrganizationFields key={organizationView.id} sourceId={organizationView.id}
+              organization={organization} commit={commitOrganization} onDone={leaveOrganization} />}
+        </div>
+      )}
+      <div hidden={!!organizationView} className="flex-1 min-h-0 scroll-y p-4 space-y-4">
         <Surface className="rounded-(--r-md) bg-s2 p-3.5 space-y-2.5">
           {subscription ? (
             <>
@@ -341,14 +414,31 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
               </Button>
             )}
           </div>
-          {((state?.sources.length ?? 0) >= 6 || !!sourceQuery) && (
+          {((state?.sources.length ?? 0) > 0 || !!sourceQuery) && (
             <Input
               value={sourceQuery}
               onChange={(e) => setSourceQuery(e.target.value)}
               placeholder={tr("搜索已安装视频源")}
-              className="w-full h-8 px-2.5 rounded-(--r-sm) bg-s2 text-[12px] text-on"
+              className="w-full min-h-11 px-3 rounded-(--r-sm) bg-s2 text-[13px] text-on"
             />
           )}
+          {((state?.sources.length ?? 0) > 0 || !managing) && (
+            <div className="flex items-center flex-wrap gap-2">
+              {!!state?.sources.length && <select ref={sourceFilterRef} value={activeFilter} onChange={(e) => setSourceFilter(e.target.value)} aria-label={tr("筛选视频源")}
+                className="flex-1 min-w-0 min-h-11 rounded-(--r-sm) bg-s2 px-3 text-[13px] text-on">
+                <option value="all">{tr("全部")}</option>
+                <option value="pinned">{tr("已置顶")}</option>
+                <option value="ungrouped">{tr("未分组")}</option>
+                {organization.groups.length > 0 && <optgroup label={tr("自定义分组")}>
+                  {organization.groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+                </optgroup>}
+              </select>}
+              {!managing && <Button className={ORGANIZATION_BUTTON} onClick={event => showOrganizationView({ kind: "groups" }, event.currentTarget)}>
+                {tr("管理分组")}
+              </Button>}
+            </div>
+          )}
+          {organizationError && <p role="alert" className="text-[13px] text-danger">{organizationError}</p>}
           {managing && confirmBatch && selectedSources.length > 0 && (
             <div role="alertdialog" aria-label={tr("批量移除")} className="rounded-(--r-md) bg-danger/10 ring-1 ring-danger/40 p-3 space-y-2">
               <p className="text-[12.5px] font-medium text-on">{tr("确认移除选中的 {0} 个视频源？", selectedSources.length)}</p>
@@ -426,6 +516,8 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
           ) : visibleSources.map((src) => {
             const t = tests[src.id];
             const checked = selectedIds.has(src.id);
+            const entry = organizationEntry(organization, src.id);
+            const groupName = organization.groups.find(group => group.id === entry.groupId)?.name;
             if (managing) {
               return (
                 <label
@@ -470,7 +562,10 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                       <ICheck size={11} /> {tr("使用中")}
                     </span>
                   )}
+                  {groupName && <span className="max-w-full break-words text-[11px] px-1.5 py-0.5 rounded bg-s4 text-mut">{groupName}</span>}
                 </div>
+
+                {entry.note && <p className="whitespace-pre-wrap break-words text-[13px] text-mut">{entry.note}</p>}
 
                 {t && (
                   <div className={`text-[11px] px-2 py-1 rounded ${t.ok ? "bg-mint/15 text-mint" : "bg-danger/15 text-danger"}`}>
@@ -499,6 +594,19 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                   )}
                   <Button disabled={!!actionId} onClick={() => void remove(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-danger pressable ml-auto">{tr("移除")}</Button>
                 </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button className={`${ORGANIZATION_BUTTON} inline-flex items-center gap-1.5`}
+                    onClick={() => {
+                      const error = commitOrganization(state => updateOrganizationEntry(state, src.id, { pinned: !entry.pinned }));
+                      if (error) toast(error, "info");
+                      else if (entry.pinned && activeFilter === "pinned") sourceFilterRef.current?.focus();
+                    }}>
+                    <IPin size={14} /> {entry.pinned ? tr("取消置顶") : tr("置顶")}
+                  </Button>
+                  <Button className={ORGANIZATION_BUTTON} onClick={event => showOrganizationView({ kind: "source", id: src.id, name: src.name }, event.currentTarget)}>
+                    {tr("编辑备注和分组")}
+                  </Button>
+                </div>
               </Surface>
             );
           })}
@@ -510,8 +618,8 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
   return (
     <>
       {isMobile
-        ? <Sheet open={open && !scanOpen} onClose={onClose} label={tr("视频源")}>{body}</Sheet>
-        : <Modal open={open && !scanOpen} onClose={onClose} label={tr("视频源")} width={520}>{body}</Modal>}
+        ? <Sheet open={open && !scanOpen} onClose={closePanel} label={panelTitle} avoidNativeKeyboard={!!organizationView}>{body}</Sheet>
+        : <Modal open={open && !scanOpen} onClose={closePanel} label={panelTitle} width={520}>{body}</Modal>}
       {isMobile && <TvQrSyncModal open={scanOpen} initialView="scan" onClose={() => setScanOpen(false)} onSuccess={() => { void load(); }} onSubscription={(p) => { setError(""); setSubscription(p); }} />}
     </>
   );
