@@ -10,7 +10,8 @@ import type { FeedMeta } from "./useFeedActions";
 import type { FeedPanel } from "./useFeedViewport";
 import { PlaybackSettingsPanel } from "./PlaybackSettingsPanel";
 import { PanelSwipeArea } from "./PanelSwipeArea";
-import { holdSpeedSteps } from "./mobileHold";
+import type { MobileGestureCue } from "./mobileHold";
+import MobileGestureFeedback from "./MobileGestureFeedback";
 import {
   IBack, IBoltF, IClose, ICompress, IList, IPauseF, IPlayF, ISearch,
 } from "../../shared/ui/icons";
@@ -46,7 +47,9 @@ type Props = {
   rate: number;
   setRate: Dispatch<SetStateAction<number>>;
   effRate: number;
-  holdRate?: number;
+  gestureCue: MobileGestureCue | null;
+  lockedRate: number;
+  onUnlockSpeed: () => void;
   muted: boolean;
   setMuted: Dispatch<SetStateAction<boolean>>;
   volume: number;
@@ -96,7 +99,7 @@ type Props = {
 export function FeedPlayerShellChrome({
   videoRef, barRef, playbackClock,
   isDesktop, active, fs, idle, rotated, vpLandscape, theater, setTheater, fullscreen, controlsLocked,
-  paused, duration, rate, setRate, effRate, holdRate = 0,
+  paused, duration, rate, setRate, effRate, gestureCue, lockedRate, onUnlockSpeed,
   muted, setMuted, volume, setVolume, swipeEp, setSwipeEp, preferHevc, setPreferHevc, portraitFit, setPortraitFit,
   playKey, curId, curEp, index, effectiveLength, kind, meta, likeCount, collectCount, episodes, related,
   follows, followPending, post, articleHtml, panel, setPanel,
@@ -104,7 +107,7 @@ export function FeedPlayerShellChrome({
   pickEp, go, togglePip, lockControls, toggleFull, exitFs,
   onFollow, openTag, openTagMenu, closePanels, pushPage, toast,
 }: Omit<Props, "clean">) {
-  const { capabilities, holdSlowEnabled } = useStore();
+  const { capabilities } = useStore();
   const playbackDisabled = kind === "video" && !hasPlaybackCapability(capabilities);
   const liveMeta = { ...meta, like: likeCount, collect: collectCount };
   const landscapeStage = rotated || vpLandscape;
@@ -171,35 +174,8 @@ export function FeedPlayerShellChrome({
         />
       )}
 
-      {/* 移动端长按临时倍速指示条（默认 1.5×~6×，开启长按左半屏减速后为 0.5×~6×，松手即恢复） */}
-      {!isDesktop && active && holdRate > 0 && (() => {
-        const holdMode = holdRate < 1 ? "slow" : "fast";
-        const steps = holdSpeedSteps(holdSlowEnabled);
-        return (
-          <div
-            role="status"
-            aria-live="polite"
-            data-hold-speed-pill
-            data-hold-mode={holdMode}
-            className="mobile-hold-speed-pill"
-            style={{ top: rotated ? 18 : "calc(var(--sat, 0px) + 18px)" }}>
-            <span className="mobile-hold-speed-value">{holdRate}×</span>
-            <span className="mobile-hold-speed-chevrons" data-dir={holdMode} aria-hidden="true">
-              <span /><span />
-            </span>
-            <span className="mobile-hold-speed-steps" aria-hidden="true">
-              {steps.map((step, idx) => (
-                <span
-                  key={step}
-                  data-zone-gap={(holdSlowEnabled && idx === 2) || undefined}
-                  data-active={step === holdRate || undefined}
-                />
-              ))}
-            </span>
-            <span className="mobile-hold-speed-hint">{tr("左右滑调速")}</span>
-          </div>
-        );
-      })()}
+      {!isDesktop && active && !controlsLocked &&
+        <MobileGestureFeedback cue={gestureCue} lockedRate={fs && idle ? 0 : lockedRate} onUnlock={onUnlockSpeed} />}
 
       {/* 移动端全屏顶部/底部柔光渐变底衬（无 backdrop-filter，保证亮画面控件清晰且不闪烁） */}
       {!isDesktop && fs && !idle && (
@@ -294,6 +270,7 @@ export function FeedPlayerShellChrome({
               <Button
                 aria-label={tr("切换倍速，当前 {0} 倍", effRate)}
                 onClick={() => {
+                  onUnlockSpeed();
                   const seq = [1, 1.25, 1.5, 2];
                   const i = seq.indexOf(rate);
                   setRate(seq[(i + 1) % seq.length]);
@@ -327,7 +304,7 @@ export function FeedPlayerShellChrome({
         <>
           <Sheet open={active && panel === "more"} label={tr("播放设置")} z={`playback-settings-overlay feed-panel-overlay${landscapeStage ? " is-landscape-drawer" : ""}`} onClose={() => setPanel(null)}>
             <PlaybackSettingsPanel
-              rate={rate} onRate={(value) => { setRate(value); videoRef.current?.rate(value); }}
+              rate={rate} onRate={(value) => { onUnlockSpeed(); setRate(value); videoRef.current?.rate(value); }}
               preferHevc={preferHevc} onPreferHevc={setPreferHevc}
               portraitFit={portraitFit} onPortraitFit={setPortraitFit}
               onClose={() => setPanel(null)} />

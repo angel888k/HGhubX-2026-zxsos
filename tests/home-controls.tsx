@@ -104,6 +104,7 @@ function Probe() {
       playbackClock={clock} isDesktop={false} active fs idle={fsIdle} rotated={false} vpLandscape={false}
       theater={false} setTheater={() => {}} fullscreen={false} controlsLocked={false}
       paused={false} duration={120} rate={rate} setRate={setRate} effRate={rate}
+      gestureCue={null} lockedRate={0} onUnlockSpeed={() => {}}
       muted={muted} setMuted={setMuted} volume={1} setVolume={() => {}}
       swipeEp={swipeEp} setSwipeEp={setSwipeEp} preferHevc={preferHevc} setPreferHevc={setPreferHevc}
       portraitFit={portraitFit} setPortraitFit={setPortraitFit} playKey="preview"

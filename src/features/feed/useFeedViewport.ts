@@ -100,12 +100,8 @@ export function useFeedViewport({
   const allowed = isItemAllowed(curId);
   const totalEpisodes = curId !== undefined ? (episodesByVideo[curId] ?? 0) : 0;
 
-  /* ── 上下划切集 ──────────────────────────────────────────
-   * 「上下划切集」开启时，播放区 overlay 的 touch-action 是 none，
-   * 原生滚动不参与：上/下划手势在抬手时一次性判定——
-   * 有上一/下一集就切集；没有就切上一/下一部剧。
-   * 关闭时保持原生滚动，停稳 150ms 后按所在屏切剧。
-   */
+  /* 移动画面上的纵划由手势 hook 在抬手时判定，优先切集还是切剧取决于设置。
+     这里仍处理列表平滑定位、桌面滚动和画面以外的列表滚动。 */
   const idxRef = useRef(index);
   idxRef.current = index;
   const anchoredScroll = useRef<number | null>(null);
