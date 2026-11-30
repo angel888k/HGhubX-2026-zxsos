@@ -236,7 +236,7 @@ async function gestureChecks(page) {
     }
     window.__TAURI_INTERNALS__ = { invoke: async () => null };
   });
-  await page.goto(`${report.ui}/tests/player-seek.html?diagnostics=1&swipe-ep=1&proxy=${encodeURIComponent(report.media)}`);
+  await page.goto(`${report.ui}/tests/player-seek.html?diagnostics=1&portrait-fit=1&swipe-ep=1&proxy=${encodeURIComponent(report.media)}`);
   const guide = page.getByRole("dialog", { name: "播放手势", exact: true });
   await guide.waitFor({ state: "visible" });
   await page.waitForFunction(() => document.querySelector("video")?.paused);
