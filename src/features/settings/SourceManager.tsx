@@ -13,6 +13,7 @@ import { pasteText } from "../../shared/lib/clipboard";
 import { buildDemoOfflinePackageJson, isDemoOfflineSource } from "../../shared/lib/demoSource";
 import { STORAGE_KEYS } from "../../shared/storage/storage";
 import { SourceGroupsPanel, SourceOrganizationFields } from "./SourceOrganizationPanel";
+import { SourceSelect } from "./SourceSelect";
 import {
   EMPTY_ORGANIZATION, filterOrganizedSources, organizationEntry, readSourceOrganization,
   SourceOrganizationInputError, updateOrganizationEntry, updateSourceOrganization, type SourceOrganizationUpdate,
@@ -27,7 +28,7 @@ function notifySourceChanged() {
 }
 
 type OrganizationView = { kind: "groups" } | { kind: "source"; id: string; name: string };
-const ORGANIZATION_BUTTON = "min-h-11 px-3 rounded-(--r-sm) bg-s3 text-[13px] text-on pressable";
+const SOURCE_ACTION = "min-h-11 text-[13px] font-medium";
 
 export default function SourceManager({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { toast } = useStore();
@@ -399,16 +400,16 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
             </div>
             <div className="flex gap-2 flex-wrap">
               {installed.length > 0 && !managing && (checks.batch?.phase === "running" || checks.batch?.phase === "stopping"
-                ? <Button className={ORGANIZATION_BUTTON} disabled={checks.batch.phase === "stopping"} onClick={checks.stop}>
+                ? <Button variant="secondary" className={SOURCE_ACTION} disabled={checks.batch.phase === "stopping"} onClick={checks.stop}>
                     {tr("停止检测")}
                   </Button>
-                : <Button className={ORGANIZATION_BUTTON} disabled={sourceActionsBusy || !!subscription}
+                : <Button variant="secondary" className={SOURCE_ACTION} disabled={sourceActionsBusy || !!subscription}
                     onClick={() => void checks.start(installed, installed, true)}>
                     {tr("一键检测")}
                   </Button>)}
               {installed.length >= 2 && (
-                <Button disabled={sourceActionsBusy} onClick={() => (managing ? exitManaging() : setManaging(true))}
-                  className="h-7 self-center px-2.5 rounded-(--r-sm) bg-s2 text-[11.5px] font-medium text-on pressable">
+                <Button variant="secondary" disabled={sourceActionsBusy} onClick={() => (managing ? exitManaging() : setManaging(true))}
+                  className={SOURCE_ACTION}>
                   {managing ? tr("完成") : tr("批量管理")}
                 </Button>
               )}
@@ -433,16 +434,16 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
           )}
           {((state?.sources.length ?? 0) > 0 || !managing) && (
             <div className="flex items-center flex-wrap gap-2">
-              {!!state?.sources.length && <select ref={sourceFilterRef} value={activeFilter} onChange={(e) => setSourceFilter(e.target.value)} aria-label={tr("筛选视频源")}
-                className="flex-1 min-w-0 min-h-11 rounded-(--r-sm) bg-s2 px-3 text-[13px] text-on">
+              {!!state?.sources.length && <SourceSelect ref={sourceFilterRef} value={activeFilter} onChange={(e) => setSourceFilter(e.target.value)}
+                aria-label={tr("筛选视频源")} className="flex-1">
                 <option value="all">{tr("全部")}</option>
                 <option value="pinned">{tr("已置顶")}</option>
                 <option value="ungrouped">{tr("未分组")}</option>
                 {organization.groups.length > 0 && <optgroup label={tr("自定义分组")}>
                   {organization.groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
                 </optgroup>}
-              </select>}
-              {!managing && <Button className={ORGANIZATION_BUTTON} onClick={event => showOrganizationView({ kind: "groups" }, event.currentTarget)}>
+              </SourceSelect>}
+              {!managing && <Button variant="secondary" className="min-h-12 text-[13px] font-medium" onClick={event => showOrganizationView({ kind: "groups" }, event.currentTarget)}>
                 {tr("管理分组")}
               </Button>}
             </div>
@@ -453,12 +454,13 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
               <p className="text-[12.5px] font-medium text-on">{tr("确认移除选中的 {0} 个视频源？", selectedSources.length)}</p>
               {selectedActive && <p className="text-[11.5px] text-danger">{tr("其中包含正在使用的视频源。")}</p>}
               {selectedHidden > 0 && <p className="text-[11.5px] text-mut">{tr("其中 {0} 个不在当前筛选结果中。", selectedHidden)}</p>}
-              <div className="flex items-center gap-2 pt-0.5">
+              <div className="flex items-center gap-3 pt-0.5">
                 <Button
+                  variant="secondary"
                   autoFocus
                   disabled={sourceActionsBusy}
                   onClick={() => setConfirmBatch(false)}
-                  className="flex-1 h-8 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable"
+                  className={`flex-1 ${SOURCE_ACTION}`}
                 >
                   {tr("取消")}
                 </Button>
@@ -467,7 +469,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                   disabled={sourceActionsBusy}
                   aria-busy={actionId === "rm:batch"}
                   onClick={() => void removeSelected()}
-                  className="flex-1 h-8 rounded-(--r-sm) text-[12px] font-semibold pressable disabled:opacity-50"
+                  className={`flex-1 px-5 ${SOURCE_ACTION}`}
                 >
                   {actionId === "rm:batch" ? tr("正在移除…") : tr("确认移除")}
                 </Button>
@@ -475,7 +477,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
             </div>
           )}
           {managing && !confirmBatch && (state?.sources.length ?? 0) > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
               <Button
                 disabled={sourceActionsBusy}
                 onClick={() => setSelectedIds((prev) => {
@@ -483,28 +485,28 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                   visibleSources.forEach((s) => next.add(s.id));
                   return next;
                 })}
-                className="h-7 px-2.5 rounded-(--r-sm) bg-s2 text-[11.5px] text-on pressable"
+                variant="secondary" className={SOURCE_ACTION}
               >
                 {tr("全选")}
               </Button>
               <Button
                 disabled={sourceActionsBusy}
                 onClick={() => setSelectedIds(new Set(visibleSources.filter((s) => !s.active).map((s) => s.id)))}
-                className="h-7 px-2.5 rounded-(--r-sm) bg-s2 text-[11.5px] text-on pressable"
+                variant="secondary" className={SOURCE_ACTION}
               >
                 {tr("仅未启用")}
               </Button>
               <Button
                 disabled={sourceActionsBusy}
                 onClick={() => setSelectedIds(new Set())}
-                className="h-7 px-2.5 rounded-(--r-sm) bg-s2 text-[11.5px] text-mut pressable"
+                variant="secondary" className={SOURCE_ACTION}
               >
                 {tr("清空")}
               </Button>
               <Button
                 disabled={sourceActionsBusy || selectedSources.length === 0}
                 onClick={() => setConfirmBatch(true)}
-                className="h-7 px-2.5 rounded-(--r-sm) bg-danger/15 text-[11.5px] font-medium text-danger pressable ml-auto disabled:opacity-45"
+                className={`${SOURCE_ACTION} ml-auto px-3 bg-danger/15 text-danger`}
               >
                 {tr("移除所选（{0}）", selectedSources.length)}
               </Button>
@@ -590,27 +592,27 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                <div className="flex flex-wrap gap-2 pt-0.5">
                   {src.active ? (
-                    <Button disabled={sourceActionsBusy} onClick={() => void activate(null)} className="h-7 px-2.5 rounded-(--r-sm) bg-s4 text-[12px] text-on pressable">{tr("停用")}</Button>
+                    <Button variant="secondary" disabled={sourceActionsBusy} onClick={() => void activate(null)} className={SOURCE_ACTION}>{tr("停用")}</Button>
                   ) : (
-                    <Button disabled={sourceActionsBusy} onClick={() => void activate(src.id, src.name)} className="h-7 px-2.5 rounded-(--r-sm) bg-primary text-[12px] font-medium text-on-primary pressable">{tr("启用")}</Button>
+                    <Button variant="primary" disabled={sourceActionsBusy} onClick={() => void activate(src.id, src.name)} className={`${SOURCE_ACTION} px-5`}>{tr("启用")}</Button>
                   )}
-                  <Button disabled={sourceActionsBusy || !!subscription} onClick={() => void checks.start([src], installed, false)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">{tr("测试")}</Button>
+                  <Button variant="secondary" disabled={sourceActionsBusy || !!subscription} onClick={() => void checks.start([src], installed, false)} className={SOURCE_ACTION}>{tr("测试")}</Button>
                   {src.updateUrls.length > 0 && (
-                    <Button disabled={sourceActionsBusy} onClick={() => void checkUpdate(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable inline-flex items-center gap-1">
+                    <Button variant="secondary" disabled={sourceActionsBusy} onClick={() => void checkUpdate(src.id)} className={`${SOURCE_ACTION} inline-flex items-center gap-1`}>
                       <IRefresh size={11} /> {tr("更新")}
                     </Button>
                   )}
                   {src.previousVersion && (
-                    <Button disabled={sourceActionsBusy} onClick={() => void rollback(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">
+                    <Button variant="secondary" disabled={sourceActionsBusy} onClick={() => void rollback(src.id)} className={SOURCE_ACTION}>
                       {tr("回滚")}
                     </Button>
                   )}
-                  <Button disabled={sourceActionsBusy} onClick={() => void remove(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-danger pressable ml-auto">{tr("移除")}</Button>
+                  <Button disabled={sourceActionsBusy} onClick={() => void remove(src.id)} className={`${SOURCE_ACTION} ml-auto px-3 bg-danger/15 text-danger`}>{tr("移除")}</Button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button className={`${ORGANIZATION_BUTTON} inline-flex items-center gap-1.5`}
+                  <Button variant="secondary" className={`${SOURCE_ACTION} inline-flex items-center gap-1.5`}
                     onClick={() => {
                       const error = commitOrganization(state => updateOrganizationEntry(state, src.id, { pinned: !entry.pinned }));
                       if (error) toast(error, "info");
@@ -618,7 +620,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                     }}>
                     <IPin size={14} /> {entry.pinned ? tr("取消置顶") : tr("置顶")}
                   </Button>
-                  <Button className={ORGANIZATION_BUTTON} onClick={event => showOrganizationView({ kind: "source", id: src.id, name: src.name }, event.currentTarget)}>
+                  <Button variant="secondary" className={SOURCE_ACTION} onClick={event => showOrganizationView({ kind: "source", id: src.id, name: src.name }, event.currentTarget)}>
                     {tr("编辑备注和分组")}
                   </Button>
                 </div>

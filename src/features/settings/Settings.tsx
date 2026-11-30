@@ -23,7 +23,7 @@ import { PictureEnhanceSetting } from "../playback/PictureEnhanceSetting";
 import SkipIntroOutroSetting from "./SkipIntroOutroSetting";
 import IdleControlsSetting from "./IdleControlsSetting";
 import { useContentPreferences } from "../../shared/model/contentPreferences";
-import { IBack, IBoltF, IBroom, IChevR, ICompress, IFileText, IFilm, IFilter, IGlobe, IHeart, IInfo, ILink, ILockF, IMoon, IRefresh, IScan, IShare, ISpark, ISun, IVol, IVolMute, Logo } from "../../shared/ui/icons";
+import { IBack, IBoltF, IBroom, IChevR, ICompress, IClose, IFileText, IFilm, IFilter, IGlobe, IHeart, IInfo, ILink, ILockF, IMoon, IRefresh, IScan, IShare, ISpark, ISun, IVol, IVolMute, Logo } from "../../shared/ui/icons";
 import { LOCALE_OPTIONS, N_, setLocale, tr, useLocale, type Locale } from "../../shared/i18n";
 import { setSystemFont, useSystemFont } from "../../shared/ui/systemFont";
 
@@ -528,7 +528,14 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               </div>
               <IChevR size={15} className="text-mut" />
             </Button>
-            {playbackLog.path && <details className="ios-settings-log-path text-[12px] text-mut"><summary className="cursor-pointer py-3">{tr("查看日志保存位置")}</summary><p className="break-all select-text pb-3">{playbackLog.path}</p></details>}
+            {playbackLog.path && <details className="ios-settings-log-path">
+              <summary className="ios-settings-row">
+                <span className="ios-setting-icon" aria-hidden="true"><IFileText size={16} /></span>
+                <span className="flex-1 min-w-0 text-[14px] text-on">{tr("查看日志保存位置")}</span>
+                <IChevR size={15} aria-hidden="true" className="ios-settings-chevron text-mut" />
+              </summary>
+              <p className="break-all select-text px-[18px] pb-3 text-[12px] text-mut">{playbackLog.path}</p>
+            </details>}
           </>)}
           {section(N_("其他"), <IInfo size={16} />, `v${APP_VERSION}`, <>
             <Button onClick={checkUpdate} disabled={checking} className="ios-settings-row text-left pressable disabled:opacity-60">
@@ -569,7 +576,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
         <div className="flex flex-col min-h-0 max-h-[78dvh]">
           <div className="shrink-0 flex items-center justify-between gap-3 p-4 border-b border-s3">
             <h2 className="text-[17px] font-bold text-on">{tr("使用条款与免责声明")}</h2>
-            <Button className="min-h-11 px-3 shrink-0" onClick={() => setAgreementOpen(false)}>{tr("关闭")}</Button>
+            <Button className="ios-icon-button" aria-label={tr("关闭")} onClick={() => setAgreementOpen(false)}><IClose size={18} /></Button>
           </div>
           <div className="flex-1 min-h-0 scroll-y p-4 select-text" tabIndex={0} aria-label={tr("协议正文")}>
             <p className="text-[12px] text-mut mb-4">{tr("协议版本 {0} · 查看协议不会更改本机确认记录", USAGE_AGREEMENT_VERSION)}</p>
@@ -585,14 +592,14 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
           <TextArea readOnly aria-label={tr("网络诊断报告")} value={diagReport ?? ""}
             className="w-full h-64 mt-3 p-3 rounded-(--r-sm) bg-s3 text-[12px] text-on resize-none" />
           <div className="flex gap-2 mt-4">
-            <Button onClick={() => setDiagReport(null)} className="flex-1 h-9 rounded-(--r-ctl) bg-s3 text-[14px] text-on pressable">{tr("关闭")}</Button>
-            <Button disabled={copyingReport} onClick={async () => {
+            <Button variant="secondary" onClick={() => setDiagReport(null)} className="flex-1 min-h-11">{tr("关闭")}</Button>
+            <Button variant="primary" disabled={copyingReport} onClick={async () => {
               if (diagReport === null) return;
               setCopyingReport(true);
               try { await copyText(diagReport); toast(tr("网络诊断报告已复制"), "ok"); setDiagReport(null); }
               catch { toast(tr("复制失败，请选择报告文字手动复制"), "info"); }
               finally { setCopyingReport(false); }
-            }} className="flex-1 h-9 rounded-(--r-ctl) brand-grad text-[14px] pressable disabled:opacity-60">{copyingReport ? tr("正在复制…") : tr("复制报告")}</Button>
+            }} className="flex-1 min-h-11">{copyingReport ? tr("正在复制…") : tr("复制报告")}</Button>
           </div>
         </div>
       </Modal>
@@ -623,7 +630,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
             </div>
           </div>
 
-          <Button onClick={() => setAbout(false)} className="mt-4 w-full h-9 rounded-(--r-ctl) bg-s3 text-[14px] text-on pressable">{tr("知道了")}</Button>
+          <Button variant="secondary" onClick={() => setAbout(false)} className="mt-4 w-full min-h-11">{tr("知道了")}</Button>
         </div>
       </Modal>
 
@@ -637,8 +644,8 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
           </p>
           {clearError && <p role="alert" className="text-[13px] text-danger mt-3">{clearError}</p>}
           <div className="flex gap-2 mt-5">
-            <Button disabled={clearing} onClick={() => setClearOpen(false)} className="flex-1 h-9 rounded-(--r-ctl) bg-s3 text-[14px] text-on/80 pressable">{tr("取消")}</Button>
-            <Button disabled={clearing} onClick={async () => {
+            <Button variant="secondary" disabled={clearing} onClick={() => setClearOpen(false)} className="flex-1 min-h-11">{tr("取消")}</Button>
+            <Button variant="primary" disabled={clearing} onClick={async () => {
               if (clearBusy.current) return;
               clearBusy.current = true;
               setClearing(true); setClearError("");
@@ -655,7 +662,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               } catch (error) {
                 setClearError(error instanceof Error ? error.message : String(error || tr("清理失败，请重试")));
               } finally { clearBusy.current = false; setClearing(false); }
-            }} className="flex-1 h-9 rounded-(--r-ctl) bg-primary text-[14px] font-semibold text-on-primary pressable disabled:opacity-60">
+            }} className="flex-1 min-h-11 font-semibold">
               {clearing ? tr("清理中…") : tr("确定清理")}
             </Button>
           </div>
@@ -673,10 +680,8 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
             <Surface className="mt-3 max-h-[180px] scroll-y rounded-(--r-sm) bg-s2 p-3 text-[12px] text-mut whitespace-pre-wrap leading-relaxed">{update.notes}</Surface>
           )}
           <div className="flex gap-2 mt-4">
-            <Button onClick={() => setUpdate(null)} disabled={!!updating}
-              className="flex-1 h-9 rounded-(--r-ctl) bg-s3 text-[14px] text-on/80 pressable disabled:opacity-60">{tr("稍后")}</Button>
-            <Button onClick={() => void doUpdate()} disabled={!!updating}
-              className="flex-1 h-9 rounded-(--r-ctl) bg-primary text-[14px] font-semibold text-on-primary pressable disabled:opacity-60">
+            <Button variant="secondary" onClick={() => setUpdate(null)} disabled={!!updating} className="flex-1 min-h-11">{tr("稍后")}</Button>
+            <Button variant="primary" onClick={() => void doUpdate()} disabled={!!updating} className="flex-1 min-h-11 font-semibold">
               {updating || tr("前往下载")}
             </Button>
           </div>
