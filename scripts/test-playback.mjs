@@ -16,7 +16,7 @@ const scriptScenarios = {
   tv: { script: "test-tv-remote.mjs", timeout: 480000, metrics: { transport: "mock Tauri IPC; actual TV bootstrap, worker, library and player" } },
   "post-flicker": { script: "test-post-flicker.mjs", timeout: 240000, metrics: { transport: "mock Tauri IPC; real PostDetail/AppProvider/Player; local HLS fixture" } },
 };
-const ALL_SCENARIOS = ["seek", "legacy", "lifecycle", "gesture", "proxy", "portrait-fit", "episode-toast", "ambient", "balance-volume", "super-resolution", "super-resolution-2x", "super-resolution-cas", "super-resolution-detail", "super-resolution-detail-balanced", "super-resolution-detail-strong", "super-resolution-detail-ai", "ios-native", "recovery", "review", "tv", "post-flicker"];
+const ALL_SCENARIOS = ["seek", "legacy", "lifecycle", "gesture", "fullscreen-identity", "proxy", "portrait-fit", "episode-toast", "ambient", "balance-volume", "super-resolution", "super-resolution-2x", "super-resolution-cas", "super-resolution-detail", "super-resolution-detail-balanced", "super-resolution-detail-strong", "super-resolution-detail-ai", "ios-native", "recovery", "review", "tv", "post-flicker"];
 const { values: args } = parseArgs({ options: {
   "media-dir": { type: "string" }, output: { type: "string" }, "browser-executable": { type: "string" },
   scenarios: { type: "string", default: "seek,legacy,lifecycle,gesture,proxy,portrait-fit" }, help: { type: "boolean" },
@@ -357,6 +357,97 @@ async function gestureChecks(page) {
   assert.equal(afterReturnPortrait.some(id => id !== 992), false, `Returning to portrait must stay on video 992, got active ids ${JSON.stringify(afterReturnPortrait)}`);
 
   return { singleTapMs, bottomOnlyScrub: true, temporaryHoldRestored: 1, fastSwipeEpisodes: [2, 3], sameVideo: true, swipeToggleToastCards: 1, rotationKeptVideo: 992 };
+}
+
+async function fullscreenIdentityCheck(page) {
+  await page.addInitScript(() => {
+    const windows = new URLSearchParams(location.search).has("windows-fs");
+    localStorage.setItem("hghubx_mobile_hold_guide_v1", "1");
+    if (windows) Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36" });
+    window.__fullscreenCommands = [];
+    window.__elementFullscreenRequests = 0;
+    if (windows) HTMLElement.prototype.requestFullscreen = async () => { window.__elementFullscreenRequests++; };
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" } },
+      async invoke(command, args) {
+        if (command === "set_orientation" || command === "plugin:window|set_fullscreen") {
+          window.__fullscreenCommands.push([command, args]);
+        }
+        return null;
+      },
+    };
+  });
+
+  const rememberVideo = () => page.evaluate(() => {
+    window.__fullscreenVideo = document.querySelector("video");
+  });
+  const assertSameVideo = async stage => {
+    assert.equal(await page.locator("video").evaluate(video => video === window.__fullscreenVideo), true,
+      `${stage}: fullscreen must retain the same video element on item 992`);
+  };
+  const assertScrollAnchor = () => page.waitForFunction(() => {
+    const active = document.querySelector(".player-root section:not([inert])");
+    const box = active?.parentElement;
+    return box && Math.abs(box.scrollTop - box.clientHeight) <= 1;
+  });
+  const exit = page.getByRole("button", { name: "退出全屏", exact: true });
+  const fixture = "&portrait-fit=1&rotation-keep=1";
+  await loadPlayer(page, false, fixture);
+  await page.waitForFunction(() => {
+    const video = document.querySelector("video");
+    return video?.videoWidth > video?.videoHeight && !video.paused;
+  });
+  await rememberVideo();
+  await assertScrollAnchor();
+
+  // Simulate a scroll-snap offset delivered just before the fullscreen tap:
+  // scrollTop already points at 993, but navigation to it has not settled.
+  await page.getByRole("button", { name: "全屏", exact: true }).evaluate(button => {
+    const box = button.closest("section").parentElement;
+    box.scrollTop = 2 * box.clientHeight;
+    if (Math.abs(box.scrollTop - 2 * box.clientHeight) > 1) throw new Error("stale scroll offset was not applied");
+    box.dispatchEvent(new Event("scroll"));
+    button.click();
+  });
+  await page.locator(".player-root.fs-landscape").waitFor();
+  await assertSameVideo("iOS manual landscape");
+  await page.waitForFunction(() => window.__fullscreenCommands.some(([cmd, args]) => cmd === "set_orientation" && args.landscape));
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.locator(".player-root.fs-immersive").waitFor();
+  await assertSameVideo("iOS native viewport after CSS fallback");
+  await exit.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await assertScrollAnchor();
+  await assertSameVideo("iOS return to portrait");
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.locator(".player-root.fs-immersive").waitFor();
+  await assertSameVideo("automatic landscape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await assertScrollAnchor();
+  await assertSameVideo("automatic return to portrait");
+
+  await page.setViewportSize({ width: 1120, height: 800 });
+  await loadPlayer(page, false, fixture + "&windows-fs=1");
+  await rememberVideo();
+  await page.locator(".player-root").hover();
+  await page.getByRole("button", { name: "全屏", exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.desktopFs === "true");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const stage = page.locator(".player-root");
+  assert.equal(await stage.locator("section:visible").count(), 1, "Windows fullscreen must only display the active Feed item");
+  assert.equal(await stage.evaluate(el => getComputedStyle(el).transform), "none", "Windows fullscreen must clear the composited transform");
+  await assertSameVideo("Windows window fullscreen");
+  await stage.hover();
+  await exit.click();
+  await page.waitForFunction(() => document.documentElement.dataset.desktopFs !== "true");
+  await assertScrollAnchor();
+  await assertSameVideo("Windows fullscreen exit");
+  assert.deepEqual(await page.evaluate(() => ({
+    window: window.__fullscreenCommands.filter(([command]) => command === "plugin:window|set_fullscreen").map(([, args]) => args.value),
+    element: window.__elementFullscreenRequests,
+  })), { window: [true, false], element: 0 }, "Windows must use Tauri window fullscreen, not Element Fullscreen");
+  return { retainedVideo: 992, iosManualAndAuto: true, windowsWindowFullscreen: true };
 }
 
 // issue #142 回归：手机竖屏视口 + 真实竖屏源（360x640，高>宽）。
@@ -1317,7 +1408,7 @@ try {
       }
       continue;
     }
-    const mobileContext = name === "gesture" || name === "portrait-fit" || name === "episode-toast" || name === "ambient" || name === "balance-volume" || name === "super-resolution";
+    const mobileContext = name === "gesture" || name === "fullscreen-identity" || name === "portrait-fit" || name === "episode-toast" || name === "ambient" || name === "balance-volume" || name === "super-resolution";
     const qualityContext = name === "super-resolution-2x" || name === "super-resolution-cas" || name === "super-resolution-detail" || name === "super-resolution-detail-balanced" || name === "super-resolution-detail-strong" || name === "super-resolution-detail-ai";
     const context = await browser.newContext({ ...(mobileContext ? {userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 17_1_1 like Mac OS X) AppleWebKit/605.1.15 Version/17.1 Mobile/15E148 Safari/604.1",hasTouch:true} : {}), ...(name === "super-resolution" ? { deviceScaleFactor: 2 } : {}), viewport: qualityContext ? { width: 1000, height: 900 } : mobileContext ? { width: 390, height: 844 } : { width: 1000, height: 900 } });
     await context.exposeBinding("collectPlaybackLogs", (_source, entries) => {
@@ -1342,7 +1433,7 @@ try {
     const result = { name, status: "running", started: new Date().toISOString() }; report.cases.push(result);
     let deadline;
     try {
-      const action = name === "recovery" ? explicitRecoveryCheck(page) : name === "proxy" ? proxyRecoveryCheck(page) : name === "gesture" ? gestureChecks(page) : name === "portrait-fit" ? portraitFitChecks(page, dir) : name === "episode-toast" ? episodeToastChecks(page, dir) : name === "ambient" ? ambientGlowChecks(page) : name === "balance-volume" ? balanceVolumeChecks(page) : name === "super-resolution" ? superResolutionChecks(page, dir) : name === "super-resolution-2x" ? superResolutionQualityChecks(page, dir, "fsr") : name === "super-resolution-cas" ? superResolutionQualityChecks(page, dir, "cas") : name === "super-resolution-detail" ? superResolutionQualityChecks(page, dir, "detail") : name === "super-resolution-detail-balanced" ? superResolutionQualityChecks(page, dir, "detail", 1.5, 0.2) : name === "super-resolution-detail-strong" ? superResolutionQualityChecks(page, dir, "detail", 2, 0.4) : name === "super-resolution-detail-ai" ? superResolutionQualityChecks(page, dir, "detail", 1.5, 0.3, 0.2, 0.03, 1) : name === "seek" || name === "legacy" ? seekChecks(page, name === "legacy") : lifecycleCheck(page);
+      const action = name === "recovery" ? explicitRecoveryCheck(page) : name === "proxy" ? proxyRecoveryCheck(page) : name === "gesture" ? gestureChecks(page) : name === "fullscreen-identity" ? fullscreenIdentityCheck(page) : name === "portrait-fit" ? portraitFitChecks(page, dir) : name === "episode-toast" ? episodeToastChecks(page, dir) : name === "ambient" ? ambientGlowChecks(page) : name === "balance-volume" ? balanceVolumeChecks(page) : name === "super-resolution" ? superResolutionChecks(page, dir) : name === "super-resolution-2x" ? superResolutionQualityChecks(page, dir, "fsr") : name === "super-resolution-cas" ? superResolutionQualityChecks(page, dir, "cas") : name === "super-resolution-detail" ? superResolutionQualityChecks(page, dir, "detail") : name === "super-resolution-detail-balanced" ? superResolutionQualityChecks(page, dir, "detail", 1.5, 0.2) : name === "super-resolution-detail-strong" ? superResolutionQualityChecks(page, dir, "detail", 2, 0.4) : name === "super-resolution-detail-ai" ? superResolutionQualityChecks(page, dir, "detail", 1.5, 0.3, 0.2, 0.03, 1) : name === "seek" || name === "legacy" ? seekChecks(page, name === "legacy") : lifecycleCheck(page);
       result.metrics = await Promise.race([action, new Promise((_, reject) => { deadline = setTimeout(() => reject(new Error("Scenario exceeded 45 seconds")), 45000); })]);
       assert.deepEqual(pageErrors, [], "Browser script errors");
       assert.deepEqual(externalRequests, [], "Unexpected external network requests");
