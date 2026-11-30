@@ -81,6 +81,7 @@
 | 2026-11-29 | 竖屏播放切横屏（自动/手动）跳成别的视频（#337） | 竖屏刷到第 2 个及以后的视频后，无论手机自动旋转横屏还是手动点「全屏」切横屏，都会立刻变成别的视频（自动旋转往后跳、手动全屏跳回首条） | `useFeedViewport.ts` 的 `onViewportChange` 在旋转回调里按 `Math.round(box.scrollTop / box.clientHeight)` 调用 `resolveSwipe`：自动旋转时容器高度已缩小而旧 `scrollTop` 未变，算成更大索引；手动点全屏先将 `scrollTop` 归零，随后系统旋转触发回调又没判全屏态，算成 `0` 跳回首条；且 `onScroll` 在高度变化期未抑制 | 旋转回调绝不用 `scrollTop / clientHeight` 反算 `index`；`enterFs`/`exitFs`/`onViewportChange` 同步更新 `fsRef` 与滚动抑制窗口，并由 `ResizeObserver` 在容器高度变化时立即按 `idxRef.current * clientHeight`（全屏为 `0`）重锚 `scrollTop` | [`src/features/feed/useFeedViewport.ts`](../src/features/feed/useFeedViewport.ts)、[`scripts/test-playback.mjs`](../scripts/test-playback.mjs)（`gesture` 场景） |
 | 2026-11-30 | 全屏按钮不能提交待定滚动（#350、#337、#270） | iOS 报告点「全屏／横屏」跳剧；浏览器回归可用点击前尚未落定的滚动偏移复现 | #337 已移除旋转回调中的滚动反算，但手动入口还会在高度未变时提交 `scrollTop / clientHeight`，把过渡偏移识别成新条目 | 手动与自动全屏只保留当前已激活条目，作废待定切剧；回归同时保留 #270 的 Windows 窗口回退覆盖 | [`scripts/test-playback.mjs`](../scripts/test-playback.mjs)（`fullscreen-identity`） |
 | 2026-11-30 | 播放控件闲置规则不一致 | 原设置只控制移动全屏，非全屏或开启 OLED 防烧屏后控件淡化时机不同 | 桌面、移动全屏与 OLED 播放淡化各自计时 | 标准版 Feed 全屏与非全屏共用可调的先淡化、后隐藏流程；操作只唤醒控件，不打断视频 | [`src/features/feed/fsIdle.ts`](../src/features/feed/fsIdle.ts)（常驻回归待核实） |
+| 2026-11-30 | 已安装视频源检测不能沿用当前线路（#348） | 检测另一个已安装源可能显示的是当前线路的结果，缺少列表的响应也会被算作通过 | 单源测试复用了当前线路上下文，并把任意正常返回值判为成功 | 按被检测源的声明建立独立无凭据上下文，收到有效条目数组才记为通过；停止后不将未返回的结果写回列表 | [`src-tauri/src/source/commands.rs`](../src-tauri/src/source/commands.rs)、[`src/features/settings/useSourceChecks.ts`](../src/features/settings/useSourceChecks.ts)（常驻回归待核实） |
 
 新回归的追加方式：
 

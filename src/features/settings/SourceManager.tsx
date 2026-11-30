@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   api, isMobile,
-  type SourceStateSnapshot, type SourceTestOutcome, type SubscriptionPreview, type SubscriptionSiteInput,
+  type SourceStateSnapshot, type SubscriptionPreview, type SubscriptionSiteInput,
 } from "../../shared/api/api";
 import { formatSourceImportError } from "../../shared/api/errorFormat";
 import { useStore } from "../../shared/model/store";
 import { Button, Input, Surface, TextArea } from "../../shared/ui/ios/controls";
 import { Modal, Sheet } from "../../shared/ui/ui";
 import { IBack, ICheck, IClose, ILink, IPin, IRefresh, IScan } from "../../shared/ui/icons";
-import { tr } from "../../shared/i18n";
+import { getLocale, tr } from "../../shared/i18n";
 import { pasteText } from "../../shared/lib/clipboard";
 import { buildDemoOfflinePackageJson, isDemoOfflineSource } from "../../shared/lib/demoSource";
 import { STORAGE_KEYS } from "../../shared/storage/storage";
@@ -19,6 +19,7 @@ import {
 } from "./sourceOrganization";
 import SubscriptionPicker from "./SubscriptionPicker";
 import TvQrSyncModal from "./TvQrSyncModal";
+import { useSourceChecks } from "./useSourceChecks";
 
 function notifySourceChanged() {
   window.dispatchEvent(new CustomEvent("hg:line-changed"));
@@ -35,7 +36,6 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
   const [busy, setBusy] = useState(false);
   const [actionId, setActionId] = useState("");
   const [error, setError] = useState("");
-  const [tests, setTests] = useState<Record<string, SourceTestOutcome>>({});
   const [scanOpen, setScanOpen] = useState(false);
   const [subscription, setSubscription] = useState<SubscriptionPreview | null>(null);
   const [sourceQuery, setSourceQuery] = useState("");
@@ -50,13 +50,16 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmBatch, setConfirmBatch] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const checks = useSourceChecks(open);
+  const sourceActionsBusy = !!actionId || busy || checks.busy;
+  const installed = state?.sources ?? [];
 
-  const load = async () => {
+  const load = async (showError = true) => {
     try {
       setState(await api.sourceState());
-      setError("");
+      if (showError) setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e || tr("加载失败")));
+      if (showError) setError(e instanceof Error ? e.message : String(e || tr("加载失败")));
     }
   };
 
@@ -73,6 +76,13 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
       setSelectedIds(new Set());
       setConfirmBatch(false);
     }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onSourceChanged = () => { void load(false); };
+    window.addEventListener("hg:source-changed", onSourceChanged);
+    return () => window.removeEventListener("hg:source-changed", onSourceChanged);
   }, [open]);
 
   useEffect(() => {
@@ -124,7 +134,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
 
   const doImport = async () => {
     const raw = draft.trim();
-    if (!raw || busy) return;
+    if (!raw || busy || sourceActionsBusy) return;
     setBusy(true);
     setError("");
     try {
@@ -234,23 +244,6 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
     }
   };
 
-  const runTest = async (id: string) => {
-    setActionId(`test:${id}`);
-    try {
-      const res = await api.sourceTest(id);
-      setTests((prev) => ({ ...prev, [id]: res }));
-      if (res.ok) {
-        toast(tr("测试通过 · {0}ms · {1} 条", res.ms, res.itemCount), "ok");
-      } else {
-        toast(tr("测试失败：{0}", res.error || tr("失败")), "info");
-      }
-    } catch (e) {
-      toast(tr("测试失败：{0}", e instanceof Error ? e.message : String(e)), "info");
-    } finally {
-      setActionId("");
-    }
-  };
-
   const checkUpdate = async (id: string) => {
     setActionId(`upd:${id}`);
     try {
@@ -323,7 +316,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
 
   const removeSelected = async () => {
     const ids = selectedSources.map((s) => s.id);
-    if (!ids.length || actionId) return;
+    if (!ids.length || sourceActionsBusy) return;
     setActionId("rm:batch");
     setError("");
     try {
@@ -379,7 +372,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-on">{tr("导入视频源")}</span>
                 <div className="flex items-center gap-2">
-                  {isMobile && <Button onClick={() => setScanOpen(true)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable inline-flex items-center gap-1"><IScan size={12} /> {tr("扫码")}</Button>}
+                  {isMobile && <Button disabled={sourceActionsBusy} onClick={() => setScanOpen(true)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable inline-flex items-center gap-1"><IScan size={12} /> {tr("扫码")}</Button>}
                   <Button onClick={pasteClipboard} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">{tr("粘贴")}</Button>
                   <Button onClick={() => fileRef.current?.click()} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">{tr("文件")}</Button>
                   <input ref={fileRef} type="file" accept=".json,.hgsrc,.txt" className="hidden" onChange={(e) => void onFilePick(e.target.files?.[0])} />
@@ -392,7 +385,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                 className="w-full h-20 p-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on font-mono resize-none"
               />
               {error && <p role="alert" className="text-[12px] text-danger break-words">{error}</p>}
-              <Button disabled={busy || !draft.trim()} onClick={() => void doImport()} className="w-full h-9 rounded-(--r-ctl) brand-grad text-[13px] font-semibold text-on-primary pressable disabled:opacity-50">
+              <Button disabled={busy || sourceActionsBusy || !draft.trim()} onClick={() => void doImport()} className="w-full h-9 rounded-(--r-ctl) brand-grad text-[13px] font-semibold text-on-primary pressable disabled:opacity-50">
                 {busy ? tr("导入中…") : tr("导入")}
               </Button>
             </>
@@ -400,20 +393,36 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
         </Surface>
 
         <div className="space-y-2">
-          <div className="px-1 flex items-center justify-between gap-2">
+          <div className="px-1 flex items-center justify-between flex-wrap gap-2">
             <div className="text-[12px] font-semibold text-dim">
-              {tr("已安装")}{(state?.sources.length ?? 0) > 0 ? ` (${state?.sources.length})` : ""}
+              {tr("已安装")}{installed.length > 0 ? ` (${installed.length})` : ""}
             </div>
-            {(state?.sources.length ?? 0) >= 2 && (
-              <Button
-                disabled={!!actionId}
-                onClick={() => (managing ? exitManaging() : setManaging(true))}
-                className="h-7 px-2.5 rounded-(--r-sm) bg-s2 text-[11.5px] font-medium text-on pressable"
-              >
-                {managing ? tr("完成") : tr("批量管理")}
-              </Button>
-            )}
+            <div className="flex gap-2 flex-wrap">
+              {installed.length > 0 && !managing && (checks.batch?.phase === "running" || checks.batch?.phase === "stopping"
+                ? <Button className={ORGANIZATION_BUTTON} disabled={checks.batch.phase === "stopping"} onClick={checks.stop}>
+                    {tr("停止检测")}
+                  </Button>
+                : <Button className={ORGANIZATION_BUTTON} disabled={sourceActionsBusy || !!subscription}
+                    onClick={() => void checks.start(installed, installed, true)}>
+                    {tr("一键检测")}
+                  </Button>)}
+              {installed.length >= 2 && (
+                <Button disabled={sourceActionsBusy} onClick={() => (managing ? exitManaging() : setManaging(true))}
+                  className="h-7 self-center px-2.5 rounded-(--r-sm) bg-s2 text-[11.5px] font-medium text-on pressable">
+                  {managing ? tr("完成") : tr("批量管理")}
+                </Button>
+              )}
+            </div>
           </div>
+          {checks.batch && <p role="status" className="px-1 text-[13px] text-mut">
+            {(checks.batch.phase === "stopped" || checks.batch.phase === "stopping") &&
+              <span>{checks.batch.phase === "stopped" ? tr("检测已停止") : tr("正在停止检测…")}{" · "}</span>}
+            {tr("已检测 {0}/{1} · 通过 {2} · 未通过 {3}", checks.batch.done, checks.batch.total,
+              checks.batch.passed, checks.batch.done - checks.batch.passed)}
+          </p>}
+          {checks.storageError && <p role="alert" className="px-1 text-[13px] text-danger">
+            {tr("最近检测结果仅在本次使用期间保留")}
+          </p>}
           {((state?.sources.length ?? 0) > 0 || !!sourceQuery) && (
             <Input
               value={sourceQuery}
@@ -447,7 +456,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
               <div className="flex items-center gap-2 pt-0.5">
                 <Button
                   autoFocus
-                  disabled={!!actionId}
+                  disabled={sourceActionsBusy}
                   onClick={() => setConfirmBatch(false)}
                   className="flex-1 h-8 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable"
                 >
@@ -455,7 +464,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                 </Button>
                 <Button
                   variant="danger"
-                  disabled={!!actionId}
+                  disabled={sourceActionsBusy}
                   aria-busy={actionId === "rm:batch"}
                   onClick={() => void removeSelected()}
                   className="flex-1 h-8 rounded-(--r-sm) text-[12px] font-semibold pressable disabled:opacity-50"
@@ -468,7 +477,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
           {managing && !confirmBatch && (state?.sources.length ?? 0) > 0 && (
             <div className="flex items-center gap-1.5 flex-wrap">
               <Button
-                disabled={!!actionId}
+                disabled={sourceActionsBusy}
                 onClick={() => setSelectedIds((prev) => {
                   const next = new Set(prev);
                   visibleSources.forEach((s) => next.add(s.id));
@@ -479,21 +488,21 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                 {tr("全选")}
               </Button>
               <Button
-                disabled={!!actionId}
+                disabled={sourceActionsBusy}
                 onClick={() => setSelectedIds(new Set(visibleSources.filter((s) => !s.active).map((s) => s.id)))}
                 className="h-7 px-2.5 rounded-(--r-sm) bg-s2 text-[11.5px] text-on pressable"
               >
                 {tr("仅未启用")}
               </Button>
               <Button
-                disabled={!!actionId}
+                disabled={sourceActionsBusy}
                 onClick={() => setSelectedIds(new Set())}
                 className="h-7 px-2.5 rounded-(--r-sm) bg-s2 text-[11.5px] text-mut pressable"
               >
                 {tr("清空")}
               </Button>
               <Button
-                disabled={!!actionId || selectedSources.length === 0}
+                disabled={sourceActionsBusy || selectedSources.length === 0}
                 onClick={() => setConfirmBatch(true)}
                 className="h-7 px-2.5 rounded-(--r-sm) bg-danger/15 text-[11.5px] font-medium text-danger pressable ml-auto disabled:opacity-45"
               >
@@ -514,7 +523,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
               {tr("未找到匹配的视频源")}
             </Surface>
           ) : visibleSources.map((src) => {
-            const t = tests[src.id];
+            const result = checks.resultFor(src);
             const checked = selectedIds.has(src.id);
             const entry = organizationEntry(organization, src.id);
             const groupName = organization.groups.find(group => group.id === entry.groupId)?.name;
@@ -529,7 +538,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                   <input
                     type="checkbox"
                     checked={checked}
-                    disabled={!!actionId}
+                    disabled={sourceActionsBusy}
                     onChange={() => toggleSelect(src.id)}
                     className="w-4 h-4 shrink-0 accent-danger"
                   />
@@ -567,32 +576,38 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
 
                 {entry.note && <p className="whitespace-pre-wrap break-words text-[13px] text-mut">{entry.note}</p>}
 
-                {t && (
-                  <div className={`text-[11px] px-2 py-1 rounded ${t.ok ? "bg-mint/15 text-mint" : "bg-danger/15 text-danger"}`}>
-                    {t.ok
-                      ? tr("测试通过 · {0}ms · {1} 条", t.ms, t.itemCount)
-                      : tr("测试失败：{0}", t.error || tr("失败"))}
+                {checks.checkingIds.has(src.id) ? (
+                  <div className="text-[13px] text-mut" role="status">{tr("检测中…")}</div>
+                ) : result && (
+                  <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[13px] px-2 py-1 rounded bg-s3" role="status">
+                    <span className={result.result === "passed" ? "text-mint" : "text-danger"}>
+                      {result.result === "passed" ? tr("测试通过 · {0}ms · {1} 条", result.ms, result.itemCount)
+                        : result.result === "unreachable" ? tr("本次未连通") : tr("本次检测未通过")}
+                    </span>
+                    <time className="text-mut" dateTime={new Date(result.checkedAt).toISOString()}>
+                      {new Date(result.checkedAt).toLocaleString(getLocale())}
+                    </time>
                   </div>
                 )}
 
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {src.active ? (
-                    <Button disabled={!!actionId} onClick={() => void activate(null)} className="h-7 px-2.5 rounded-(--r-sm) bg-s4 text-[12px] text-on pressable">{tr("停用")}</Button>
+                    <Button disabled={sourceActionsBusy} onClick={() => void activate(null)} className="h-7 px-2.5 rounded-(--r-sm) bg-s4 text-[12px] text-on pressable">{tr("停用")}</Button>
                   ) : (
-                    <Button disabled={!!actionId} onClick={() => void activate(src.id, src.name)} className="h-7 px-2.5 rounded-(--r-sm) bg-primary text-[12px] font-medium text-on-primary pressable">{tr("启用")}</Button>
+                    <Button disabled={sourceActionsBusy} onClick={() => void activate(src.id, src.name)} className="h-7 px-2.5 rounded-(--r-sm) bg-primary text-[12px] font-medium text-on-primary pressable">{tr("启用")}</Button>
                   )}
-                  <Button disabled={!!actionId} onClick={() => void runTest(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">{tr("测试")}</Button>
+                  <Button disabled={sourceActionsBusy || !!subscription} onClick={() => void checks.start([src], installed, false)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">{tr("测试")}</Button>
                   {src.updateUrls.length > 0 && (
-                    <Button disabled={!!actionId} onClick={() => void checkUpdate(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable inline-flex items-center gap-1">
+                    <Button disabled={sourceActionsBusy} onClick={() => void checkUpdate(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable inline-flex items-center gap-1">
                       <IRefresh size={11} /> {tr("更新")}
                     </Button>
                   )}
                   {src.previousVersion && (
-                    <Button disabled={!!actionId} onClick={() => void rollback(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">
+                    <Button disabled={sourceActionsBusy} onClick={() => void rollback(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">
                       {tr("回滚")}
                     </Button>
                   )}
-                  <Button disabled={!!actionId} onClick={() => void remove(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-danger pressable ml-auto">{tr("移除")}</Button>
+                  <Button disabled={sourceActionsBusy} onClick={() => void remove(src.id)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-danger pressable ml-auto">{tr("移除")}</Button>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button className={`${ORGANIZATION_BUTTON} inline-flex items-center gap-1.5`}
