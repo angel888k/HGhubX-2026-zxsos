@@ -1,7 +1,20 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type DOMAttributes, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DOMAttributes, type RefObject } from "react";
 
 type IdlePhase = "visible" | "faded" | "hidden";
 const FADE_HOLD_MS = 3000;
+
+export type HomeNavIdle = { phase: IdlePhase; fadeOpacity: number; onActivity: () => void };
+export const HomeNavIdleContext = createContext<((value: HomeNavIdle | null) => void) | null>(null);
+
+export function useHomeNavIdle(active: boolean, phase: IdlePhase, fadeOpacity: number, onActivity: () => void) {
+  const publish = useContext(HomeNavIdleContext);
+  useLayoutEffect(() => {
+    if (active) publish?.({ phase, fadeOpacity, onActivity });
+  }, [active, phase, fadeOpacity, onActivity, publish]);
+  useLayoutEffect(() => {
+    if (active && publish) return () => publish(null);
+  }, [active, publish]);
+}
 
 /** One two-stage timer for ordinary and fullscreen Feed playback. */
 export function useFsIdle(
@@ -66,10 +79,11 @@ export function useFsIdle(
       event.stopPropagation();
     },
   };
+  const fadeOpacity = (100 - transparency) / 100;
   const stageProps = {
     ...activity,
     "data-idle-controls": phase,
-    style: { "--idle-controls-opacity": (100 - transparency) / 100 } as CSSProperties,
+    style: { "--idle-controls-opacity": fadeOpacity } as CSSProperties,
   };
-  return { idle, setIdle, wake, arm, phase, stageProps };
+  return { idle, setIdle, wake, arm, phase, fadeOpacity, stageProps };
 }

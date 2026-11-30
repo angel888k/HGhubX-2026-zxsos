@@ -397,10 +397,14 @@ input[type="range"].hg-range::-webkit-slider-thumb { -webkit-appearance: none; w
 .player-root .desktop-context-header { transition: opacity .28s ease; }
 .player-root .desktop-controls { transition: right .3s cubic-bezier(.2,0,0,1), opacity .28s ease; }
 .mobile-idle-chrome, .mobile-clean-lock { transition: opacity .25s ease; }
+.ios-mobile-nav[data-home-nav-idle] { transition: opacity .25s ease; }
+.ios-mobile-nav[data-home-nav-idle="faded"] { opacity: var(--idle-controls-opacity); }
+.ios-mobile-nav[data-home-nav-idle="hidden"] { opacity: 0; visibility: hidden; }
 .player-root[data-idle-controls="faded"] :is(.desktop-controls:not(.is-hidden), .desktop-social, .desktop-video-meta, .desktop-context-header, .mobile-idle-chrome),
 .player-root[data-idle-controls="faded"]:not([data-clean="true"]) .mobile-clean-lock { opacity: var(--idle-controls-opacity); }
 .player-root[data-idle-controls="hidden"] .mobile-idle-chrome { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
+  .ios-mobile-nav[data-home-nav-idle],
   .player-root .mobile-idle-chrome, .player-root .mobile-clean-lock,
   .player-root .desktop-controls, .player-root .desktop-social,
   .player-root .desktop-video-meta, .player-root .desktop-context-header { transition: none !important; }

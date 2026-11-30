@@ -16,7 +16,7 @@ import { TagBlockMenu } from "../../shared/ui/TagBlockMenu";
 import { InplaceSearch } from "../search/InplaceSearch";
 import { PreferenceStorageNotice } from "../../shared/ui/PreferenceStorageNotice";
 import MobileHoldGuide from "./MobileHoldGuide";
-import { useFsIdle } from "./fsIdle";
+import { useFsIdle, useHomeNavIdle } from "./fsIdle";
 import { useMobileHoldGuide } from "./useMobileHoldGuide";
 import { useFeedDetails } from "./useFeedDetails";
 import { useFeedViewport, type FeedPanel, type PinchState } from "./useFeedViewport";
@@ -121,8 +121,9 @@ export default function Feed({
   const setFs = store.setFs;
 
   const [barScrubbing, setBarScrubbing] = useState(false);
-  const { idle, setIdle, wake, arm, phase, stageProps } = useFsIdle(isDesktop, fs, store.fsIdleSecs, store.idleControlsTransparency,
+  const { idle, setIdle, wake, arm, phase, fadeOpacity, stageProps } = useFsIdle(isDesktop, fs, store.fsIdleSecs, store.idleControlsTransparency,
     playerRootRef, !active || paused || waiting || !duration || !!err || controlsLocked || barScrubbing || !!panel || tagMenu || searching);
+  useHomeNavIdle(!isDesktop && mode === "home" && active && effectiveVideoIds.length > 0, phase, fadeOpacity, arm);
   const chromeIdle = idle || phase === "hidden";
 
   const episodesByVideo = useMemo(() => {
