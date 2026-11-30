@@ -21,6 +21,7 @@ import { isAmbientGlowSupported } from "../playback/AmbientGlow";
 import { isBalanceVolumeSupported } from "../playback/balanceVolume";
 import { PictureEnhanceSetting } from "../playback/PictureEnhanceSetting";
 import SkipIntroOutroSetting from "./SkipIntroOutroSetting";
+import IdleControlsSetting from "./IdleControlsSetting";
 import { useContentPreferences } from "../../shared/model/contentPreferences";
 import { IBack, IBoltF, IBroom, IChevR, ICompress, IFileText, IFilm, IFilter, IGlobe, IHeart, IInfo, ILink, ILockF, IMoon, IRefresh, IScan, IShare, ISpark, ISun, IVol, IVolMute, Logo } from "../../shared/ui/icons";
 import { LOCALE_OPTIONS, N_, setLocale, tr, useLocale, type Locale } from "../../shared/i18n";
@@ -37,7 +38,7 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
   const hapticLevel = useHapticLevel();
   const systemFont = useSystemFont();
   const [localeBusy, setLocaleBusy] = useState(false);
-  const { theme, themePreference, setTheme, favs, history, muteOnStartup, setMuteOnStartup, preferHevc, setPreferHevc, balanceVolume, setBalanceVolume, fsIdleSecs, setFsIdleSecs, startupTab, setStartupTab, ambientGlow, setAmbientGlow, skipIntroSecs, skipOutroSecs, holdSlowEnabled, setHoldSlowEnabled, oledGuard, setOledGuard, strictSecurity, strictSecurityReady, securityPending, setStrictSecurity, toast, capabilities, activeSource, stack } = useStore();
+  const { theme, themePreference, setTheme, favs, history, muteOnStartup, setMuteOnStartup, preferHevc, setPreferHevc, balanceVolume, setBalanceVolume, startupTab, setStartupTab, ambientGlow, setAmbientGlow, skipIntroSecs, skipOutroSecs, holdSlowEnabled, setHoldSlowEnabled, oledGuard, setOledGuard, strictSecurity, strictSecurityReady, securityPending, setStrictSecurity, toast, capabilities, activeSource, stack } = useStore();
   const { preferences: contentPrefs } = useContentPreferences();
   const [scrolled, setScrolled] = useState(false);
   const canCategory = capabilities.catalog.categories || capabilities.catalog.tags || capabilities.catalog.rankings || capabilities.catalog.authors || capabilities.posts || Boolean(activeSource?.catalog?.channels?.some((c) => (c.kind === "post" ? capabilities.posts : capabilities.catalog.categories)));
@@ -321,22 +322,10 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               <span className="ios-setting-icon"><IMoon size={16} /></span>
               <div className="flex-1 min-w-0">
                 <div className="text-[14px] text-on">{tr("OLED 防烧屏")}</div>
-                <div className="text-[12px] text-mut">{tr("播放时淡化静态控件；暂停或静止 3 分钟后自动暗屏")}</div>
               </div>
               <Toggle desktop on={oledGuard} onChange={setOledGuard} label={tr("OLED 防烧屏")} />
             </div>
-            {isMobile && <div className="ios-settings-row flex-wrap">
-              <span className="ios-setting-icon"><ICompress size={16} /></span>
-              <div className="flex-1 min-w-0">
-                <div className="text-[14px] text-on">{tr("全屏无操作自动隐藏控件")}</div>
-                <div className="text-[12px] text-mut">{tr("轻点画面可重新显示控件")}</div>
-              </div>
-              <SegmentedControl className="w-full" aria-label={tr("全屏无操作自动隐藏控件")} activeIndex={[0, 3, 5, 10].indexOf(fsIdleSecs)}>
-                {([[0, tr("关")], [3, tr("3秒")], [5, tr("5秒")], [10, tr("10秒")]] as const).map(([secs, label]) => (
-                  <Button key={secs} type="button" aria-pressed={fsIdleSecs === secs} onClick={() => setFsIdleSecs(secs)}>{label}</Button>
-                ))}
-              </SegmentedControl>
-            </div>}
+            <IdleControlsSetting />
           </>)}
 
           {section(N_("内容偏好"), <IFilter size={16} />, contentSummary, <ContentPreferencesSettings />)}

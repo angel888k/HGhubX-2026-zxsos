@@ -121,8 +121,9 @@ export default function Feed({
   const setFs = store.setFs;
 
   const [barScrubbing, setBarScrubbing] = useState(false);
-  /* 控件闲置隐藏：桌面 2.8s；移动全屏按设置秒数（#146-3） */
-  const { idle, setIdle, wake, arm } = useFsIdle(isDesktop, fs, paused, store.fsIdleSecs, boxRef, barScrubbing);
+  const { idle, setIdle, wake, arm, phase, stageProps } = useFsIdle(isDesktop, fs, store.fsIdleSecs, store.idleControlsTransparency,
+    playerRootRef, !active || paused || waiting || !duration || !!err || controlsLocked || barScrubbing || !!panel || tagMenu || searching);
+  const chromeIdle = idle || phase === "hidden";
 
   const episodesByVideo = useMemo(() => {
     const counts: Record<number, number> = {};
@@ -201,6 +202,7 @@ export default function Feed({
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const playKey = `${accountScope}:${curId}:${curEp}`;
+  useEffect(wake, [playKey, fullscreen, wake]);
   const playGuard = useRef({ allowed, id: curId, permissionKey, playKey });
   playGuard.current = { allowed, id: curId, permissionKey, playKey };
   const isCurrentPlayback = () => playGuard.current.allowed && playGuard.current.id === curId
@@ -351,13 +353,13 @@ export default function Feed({
     scrub, barRef, barPct, onDown, onMove, onUp, onBarDown, onBarMove, onBarUp,
   } = useFeedTouchGestures({
     boxRef, videoRef, pinchRef, playbackClock, isDesktop, active, controlsLocked, showHoldGuide, holdSlowEnabled: store.holdSlowEnabled,
-    rotated, fs, clean, setClean, idle, setIdle, arm, wake, swipeEp, kind, curId, epMap, setEpMap,
+    rotated, fs, clean, setClean, idle, autoIdle: phase !== "visible", setIdle, arm, wake, swipeEp, kind, curId, epMap, setEpMap,
     episodesLength: episodes.length, effectiveLength: effectiveVideoIds.length, go,
     duration, playUrl, playKey, setPanel, setTagMenu, toast, episodeToast: showEpisodeToast,
   });
   const pauseEpisodeHintVisible = !isDesktop && fs && active && kind === "video" && paused && !err && !scrub && barPct === null && !controlsLocked && episodes.length > 1;
   useStickyToast(pauseEpisodeHintVisible, tr("第 {0}集{1}", curEp, ` / ${episodes.length}`), "playback-hint", "info");
-  useEffect(() => { setBarScrubbing(barPct !== null || scrub !== null); }, [barPct, scrub]);
+  useEffect(() => { setBarScrubbing(barPct !== null || scrub !== null || holdSpeed > 0 || showHoldGuide); }, [barPct, scrub, holdSpeed, showHoldGuide]);
 
   const {
     liked, collected, likePending, collectPending, followPending, heartBurst,
@@ -611,12 +613,11 @@ export default function Feed({
   return (
     <div
       ref={playerRootRef}
-      className={`hg-player-ui ${rotated ? "fs-landscape" : (!isDesktop && fs ? "fs-immersive" : "absolute inset-0")} overflow-hidden bg-black player-root ${controlsLocked ? "is-locked" : ""} ${isDesktop ? "player-surface" : ""} ${theater ? "is-theater" : ""} ${isDesktop && idle ? "is-idle" : ""}`}
+      className={`hg-player-ui ${rotated ? "fs-landscape" : (!isDesktop && fs ? "fs-immersive" : "absolute inset-0")} overflow-hidden bg-black player-root ${controlsLocked ? "is-locked" : ""} ${isDesktop ? "player-surface" : ""} ${theater ? "is-theater" : ""} ${isDesktop && chromeIdle ? "is-idle" : ""}`}
       data-clean={clean}
       inert={!active || undefined}
       aria-hidden={!active || undefined}
-      onFocusCapture={() => { if (active && isDesktop) wake(); }}
-      onPointerMove={() => { if (isDesktop) wake(); }}>
+      {...stageProps}>
       <div className="absolute inset-0" inert={controlsLocked}>
         {/* 氛围背景 */}
         {active && !isDesktop && !ambientGlow && store.platform !== "android" && posterUrl && (
@@ -642,7 +643,7 @@ export default function Feed({
             return (
               <section key={vid} className={sectionClass} inert={!isActive || undefined} aria-hidden={!isActive || undefined}>
                 {isActive ? (
-                  <div ref={holdTargetRef} data-mobile-hold-target={!isDesktop || undefined}
+                  <div ref={holdTargetRef} data-playback-surface="" data-mobile-hold-target={!isDesktop || undefined}
                     className="absolute inset-0" style={{ touchAction: fs || swipeEp ? "none" : "pan-y" }}
                     onPointerDown={onDown} onPointerMove={onMove} onPointerUp={(e) => onUp(false, e)} onPointerCancel={(e) => onUp(true, e)} onLostPointerCapture={(e) => onUp(true, e)}>
                     {playUrl ? (
@@ -694,7 +695,7 @@ export default function Feed({
                 )}
 
                 {isActive && <FeedItemChrome
-                  isActive={isActive} isDesktop={isDesktop} fs={fs} clean={clean} controlsLocked={controlsLocked} idle={idle} rotated={rotated} mode={mode} kind={kind}
+                  isActive={isActive} isDesktop={isDesktop} fs={fs} clean={clean} controlsLocked={controlsLocked} idle={chromeIdle} rotated={rotated} mode={mode} kind={kind}
                   title={title} index={index} effectiveLength={effectiveVideoIds.length} bottomInset={bottomInset}
                   curEp={curEp} duration={duration} meta={meta} post={post} hevcUrl={hevcUrl}
                   preferHevc={preferHevc} setPreferHevc={setPreferHevc}
@@ -722,7 +723,7 @@ export default function Feed({
 
         <FeedPlayerShellChrome
           videoRef={videoRef} barRef={barRef} playbackClock={playbackClock}
-          isDesktop={isDesktop} active={active} fs={fs} idle={idle} rotated={rotated} vpLandscape={vpLandscape}
+          isDesktop={isDesktop} active={active} fs={fs} idle={chromeIdle} rotated={rotated} vpLandscape={vpLandscape}
           theater={theater} setTheater={setTheater} fullscreen={fullscreen} controlsLocked={controlsLocked}
           paused={paused} duration={duration} rate={rate} setRate={setRate} effRate={effRate} holdRate={holdSpeed}
           muted={muted} setMuted={setMuted} volume={volume} setVolume={setVolume} swipeEp={swipeEp} setSwipeEp={setSwipeEp}
@@ -738,7 +739,7 @@ export default function Feed({
       </div>
 
       <FeedMobileTopTools
-        isDesktop={isDesktop} controlsLocked={controlsLocked} active={active && !searching} fs={fs} idle={idle}
+        isDesktop={isDesktop} controlsLocked={controlsLocked} active={active && !searching} fs={fs} idle={chromeIdle}
         rotated={rotated} clean={clean} currentQuality={playUrl ? (preferHevc && hevcUrl && playUrl === hevcUrl ? "HD" : "SD") : null}
         searchLabel={kind === "post" ? tr("搜帖子") : tr("搜视频")}
         onSearch={mode === "context" && capabilities.search ? () => { closePanels(); setSearching(true); } : undefined}

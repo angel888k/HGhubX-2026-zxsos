@@ -154,7 +154,6 @@ export default function SettingsPage(){
         <div className="tv-pref-card tv-pref-toggle-row" data-tv-region="oled-guard-toggle">
           <div className="tv-pref-toggle-copy">
             <h3>OLED 防烧屏</h3>
-            <p>暂停或静止 2 分钟后自动暗屏，正常播放时不暗屏</p>
           </div>
           <button role="switch" aria-checked={playback.oledGuard} data-tv-focus="oled-guard" onClick={()=>{try{setPlaybackPreferences({oledGuard:!playback.oledGuard});}catch(e){setMessage(String(e));}}}>{playback.oledGuard?"开启":"关闭"}</button>
         </div>

@@ -98,9 +98,12 @@
 - 移动端「画面尺寸」的「适应／铺满」仅在非全屏、竖屏观看横版视频时生效，设置项说明按这个条件展示。
 - 移动端首页普通视频播放的底部「选集」「静音」「上下划切集」「全屏」使用低不透明度底色与轻微背景模糊，
   以减少对画面的遮盖；文字和图标保持原有颜色与可点击范围。此样式不应用到清屏、全屏控制条或其他页面。
-- 控件闲置隐藏（`src/features/feed/fsIdle.ts`）：桌面 2.8s（键盘聚焦控件时不隐藏）；
-  移动沉浸全屏按设置 `fsIdleSecs`（`hghubx_app_v1` 内，0/3/5/10 秒，默认 3，0=不自动隐藏），
-  单击画面切换显隐、双击仍是暂停/播放；暂停时屏幕中心显示播放图标，同时在同一 `playback-hint` toast 槽展示「第 X 集 / Y」，卡片随暂停图标同步显示，恢复播放、退出全屏、拖动预览、屏幕锁定或播放出错时同步收起；该卡片使用无 TTL 的 sticky 提示，不会在 2.2 秒后自行消失。桌面与内嵌全屏统一经
+- 标准版 Feed 播放控件闲置淡化与隐藏（[`fsIdle.ts`](../../src/features/feed/fsIdle.ts)）：全屏、非全屏
+  共用「设置 → 播放 → 闲置时自动隐藏控件」。无操作达到 `fsIdleSecs`（关／3／5／10 秒，默认 3 秒）
+  后只淡化控件，透明度可设为 10%–90%（默认 60%）；再过 3 秒完全隐藏。视频亮度与应用导航不变。
+  暂停、缓冲、进度拖动、长按、弹层、锁定或页面失活暂停计时；桌面键盘聚焦时不隐藏。
+  桌面鼠标活动、键盘聚焦或移动端轻触恢复控件；隐藏后首次点击画面只恢复，手动清屏与正常双击播放控制独立。
+  暂停时屏幕中心显示播放图标，同时在同一 `playback-hint` toast 槽展示「第 X 集 / Y」，卡片随暂停图标同步显示，恢复播放、退出全屏、拖动预览、屏幕锁定或播放出错时同步收起；该卡片使用无 TTL 的 sticky 提示，不会在 2.2 秒后自行消失。桌面与内嵌全屏统一经
   `src/shared/lib/fullscreen.ts` 兼容标准与 `webkit` 前缀 Fullscreen API，不支持或被拒绝时
   回退至应用内全屏并同步 Tauri 窗口全屏；Windows 桌面端 Tauri 宿主（`preferTauriWindowFullscreen`）
   直接使用应用内全屏 + Tauri 原生窗口全屏（`html[data-desktop-fs="true"]`）并清除全屏态的
@@ -131,7 +134,9 @@
   手动重试走同一个 `useProxyPlaybackRecovery` 路径。
 - 移动端「平衡音量」（`balanceVolume.ts`，`hghubx_app_v1.balanceVolume`，默认 `false`）：仅在支持 MSE + Web Audio 的移动端环境展示入口并启用；首次显式手势解锁 `AudioContext` 后挂接输入侧原始 RMS 分析、扣除 `video.volume` 偏移的慢速 AGC 与峰值限幅器；跨源无 CORS / 原生非 `blob:` 源不挂接 `MediaElementAudioSourceNode`（标记 `unsupported`），页面失活或暂停时停止采样定时器并在无在播元素时挂起 `AudioContext`。
 - 自定义「跳过片头 / 跳过片尾」（仅在设置页 [`SkipIntroOutroSetting.tsx`](../../src/features/settings/SkipIntroOutroSetting.tsx) 与 TV 端 [`src/tv/SettingsPage.tsx`](../../src/tv/SettingsPage.tsx) 调整，分别持久化于 `hghubx_app_v1` 与 `hghubx_tv_playback_v1` 的 `skipIntroSecs` / `skipOutroSecs`，范围 `0–600` 秒、默认 `0`）：标准版 `Feed` 通过 `VideoSurface` 的 `skipTiming`（单集/末集 `"intro"`，有下一集 `"both"`）驱动，TV 端由 [`src/tv/PlayerPage.tsx`](../../src/tv/PlayerPage.tsx) 驱动；历史续播、代理/切页恢复或用户手动拖动优先于自动跳过，且仅在总时长至少比跳过区间多 15 秒时触发；无下一集时片尾跳过不提前中断播放（TV 端片尾跳过还需同时开启「作品内自动续集」`autoplayNext`）；到达片尾窗口时先展示 5 秒可取消倒计时提示（支持「取消」或「立即下一集」，TV 端按返回键也可直接取消；暂停、拖动或失活时自动取消倒计时），取消后本集不再重复触发。
-- 「OLED 防烧屏」（[`OledBurnInGuard.tsx`](../../src/shared/ui/OledBurnInGuard.tsx)，默认关闭，标准版存于 `hghubx_app_v1.oledGuard`、TV 端存于 `hghubx_tv_playback_v1.oledGuard`）：开启后提供三层防护——① 标准版正常播放视频且 15 秒无操作自动将非全屏静态 HUD/底栏降亮至约 38% 不透明度（任意交互立刻恢复）；② 每 60 秒对静态导航/操作栏做 `±2px` CSS `translate` 微像素位移（不作用于 `<video>` 本体，尊重 `prefers-reduced-motion`）；③ 仅在无活跃在播 `<video>`（暂停/播完或静止页）持续无操作 3 分钟（TV 端 2 分钟）时渐入纯黑暗屏遮罩与低亮度漂移唤醒提示，正常播放期间绝不黑屏，轻触或按任意键即刻唤醒并消费本次输入。
+- 「OLED 防烧屏」（[`OledBurnInGuard.tsx`](../../src/shared/ui/OledBurnInGuard.tsx)，默认关闭）：保留静态
+  界面位移与待机暗屏；暂停／静止时，标准版在无操作 3 分钟后、TV 版在 2 分钟后开启暗屏遮罩。
+  播放控件只由上述闲置设置淡化与隐藏，不再受防烧屏的播放淡化计时影响。TV 版播放控件沿用原规则。
 
 ## 约束与失败行为
 
