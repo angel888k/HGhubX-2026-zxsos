@@ -290,13 +290,18 @@ async function gestureChecks(page) {
     surface.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 92, pointerType: 'touch', button: 0, clientX: bounds.x + 220, clientY: bounds.y + 220 }));
   });
   await page.waitForFunction(() => !document.querySelector('[data-seek-bar]')?.dataset.scrubbing);
-  // 让浏览器真正仲裁触摸：从原回退区长按上滑，锁定预览不能把画面交给列表滚动。
+  // 用真实触摸在同一次长按中先下移，再跨到屏幕右上方；不需要对准提示。
   await centerPlay.click();
   await page.waitForFunction(() => !document.querySelector("video").paused);
   const surface = page.locator('[data-mobile-hold-target]').first();
   const holdBox = await surface.boundingBox();
   assert(holdBox, 'Gesture surface must expose a hold target');
+  const viewport = page.viewportSize();
+  assert(viewport, "The gesture fixture must have a viewport");
   const holdPoint = { x: holdBox.x + holdBox.width * .25, y: holdBox.y + holdBox.height * .48 };
+  const downPoint = { ...holdPoint, y: viewport.height * .65 };
+  const upperRight = { x: viewport.width * .87, y: viewport.height * .25 };
+  const upperLeft = { x: viewport.width * .12, y: viewport.height * .22 };
   const slidePoint = { x: holdPoint.x + 48, y: holdPoint.y + 36 };
   const reversePoint = { ...slidePoint, x: holdPoint.x + 18 };
   const initialVideo = await video.elementHandle();
@@ -314,12 +319,9 @@ async function gestureChecks(page) {
     await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 2);
     const target = page.locator('[data-speed-lock-target]');
     assert.equal(await target.getAttribute("data-armed"), "false", "A stationary hold must not arm the lock");
-    const lockBox = await target.boundingBox();
-    assert(lockBox, "The speed-lock target must have a visible hit area");
-    const lockPoint = { x: lockBox.x + lockBox.width / 2, y: lockBox.y + lockBox.height / 2 };
-    assert.ok(Math.hypot(lockPoint.x - holdPoint.x, lockPoint.y - holdPoint.y) <= 90,
-      "The speed-lock target center must be within 90 px of the holding point");
-    await touch("touchMove", lockPoint);
+    await touch("touchMove", downPoint);
+    assert.equal(await target.getAttribute("data-armed"), "false", "Moving down must keep the hold unlocked");
+    await touch("touchMove", upperRight);
     await page.locator('[data-speed-lock-target][data-armed="true"]').waitFor({ state: "visible", timeout: 3000 });
     assert.equal(await initialVideo.evaluate(el => el === document.querySelector("video")), true,
       "Dragging a held playback gesture into the lock zone must keep the current video");
@@ -332,6 +334,22 @@ async function gestureChecks(page) {
     await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 2);
     await touch("touchEnd");
     touching = false;
+    await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 1);
+
+    // 同一条手势流程换一处上方位置松手，这次固定当前倍速，然后点胶囊恢复。
+    await touch("touchStart", holdPoint);
+    touching = true;
+    await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 2);
+    await touch("touchMove", upperLeft);
+    await page.locator('[data-speed-lock-target][data-armed="true"]').waitFor({ state: "visible", timeout: 3000 });
+    await touch("touchEnd");
+    touching = false;
+    const badge = page.locator('[data-speed-lock-active]');
+    await badge.waitFor({ state: "visible" });
+    assert.equal(await initialVideo.evaluate(el => el === document.querySelector("video") && el.playbackRate === 2), true,
+      "Releasing in the upper zone must keep the current video at the held rate");
+    await badge.click();
+    await badge.waitFor({ state: "detached" });
     await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 1);
   } finally {
     if (touching) await touch("touchCancel").catch(() => {});
@@ -400,7 +418,7 @@ async function gestureChecks(page) {
   const afterReturnPortrait = await activeVideoIds();
   assert.equal(afterReturnPortrait.some(id => id !== 992), false, `Returning to portrait must stay on video 992, got active ids ${JSON.stringify(afterReturnPortrait)}`);
 
-  return { singleTapMs, bottomOnlyScrub: true, temporaryHoldRestored: 1, fastSwipeEpisodes: [2, 3], sameVideo: true, swipeToggleToastCards: 1, rotationKeptVideo: 992 };
+  return { singleTapMs, bottomOnlyScrub: true, temporaryHoldRestored: 1, upperLockRetained: 2, fastSwipeEpisodes: [2, 3], sameVideo: true, swipeToggleToastCards: 1, rotationKeptVideo: 992 };
 }
 
 async function fullscreenIdentityCheck(page) {
