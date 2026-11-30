@@ -46,7 +46,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
   const [organizationView, setOrganizationView] = useState<OrganizationView | null>(null);
   const organizationTrigger = useRef<HTMLButtonElement | null>(null);
   const organizationTitle = useRef<HTMLHeadingElement>(null);
-  const sourceFilterRef = useRef<HTMLSelectElement>(null);
+  const sourceFilterRef = useRef<HTMLButtonElement>(null);
   const [managing, setManaging] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [confirmBatch, setConfirmBatch] = useState(false);
@@ -434,15 +434,17 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
           )}
           {((state?.sources.length ?? 0) > 0 || !managing) && (
             <div className="flex items-center flex-wrap gap-2">
-              {!!state?.sources.length && <SourceSelect ref={sourceFilterRef} value={activeFilter} onChange={(e) => setSourceFilter(e.target.value)}
-                aria-label={tr("筛选视频源")} className="flex-1">
-                <option value="all">{tr("全部")}</option>
-                <option value="pinned">{tr("已置顶")}</option>
-                <option value="ungrouped">{tr("未分组")}</option>
-                {organization.groups.length > 0 && <optgroup label={tr("自定义分组")}>
-                  {organization.groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
-                </optgroup>}
-              </SourceSelect>}
+              {!!state?.sources.length && <SourceSelect ref={sourceFilterRef} label={tr("筛选视频源")}
+                value={activeFilter} onChange={setSourceFilter} className="flex-1" groups={[
+                  { options: [
+                    { value: "all", label: tr("全部") },
+                    { value: "pinned", label: tr("已置顶") },
+                    { value: "ungrouped", label: tr("未分组") },
+                  ] },
+                  ...(organization.groups.length ? [{ label: tr("自定义分组"),
+                    options: organization.groups.map(group => ({ value: group.id, label: group.name })),
+                  }] : []),
+                ]} />}
               {!managing && <Button variant="secondary" className="min-h-12 text-[13px] font-medium" onClick={event => showOrganizationView({ kind: "groups" }, event.currentTarget)}>
                 {tr("管理分组")}
               </Button>}

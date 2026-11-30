@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { tr } from "../../shared/i18n";
 import { Button, Input, Surface, TextArea } from "../../shared/ui/ios/controls";
-import { SourceSelect } from "./SourceSelect";
+import { SourceSelect, type SourceChoice } from "./SourceSelect";
 import {
   deleteSourceGroup, organizationEntry, saveSourceGroup, SOURCE_GROUP_NAME_LIMIT,
   SOURCE_NOTE_LIMIT, updateOrganizationEntry, type SourceOrganization, type SourceOrganizationUpdate,
@@ -19,6 +19,11 @@ export function SourceOrganizationFields({ sourceId, organization, commit, onDon
   const [note, setNote] = useState(initial.note);
   const [group, setGroup] = useState(initial.groupId ?? "");
   const groupId = group || null;
+  const groupOptions: SourceChoice[] = [{ value: "", label: tr("未分组") }];
+  if (group && !organization.groups.some(item => item.id === group)) {
+    groupOptions.push({ value: group, label: tr("所选分组已不存在"), disabled: true });
+  }
+  groupOptions.push(...organization.groups.map(item => ({ value: item.id, label: item.name })));
   const [error, setError] = useState("");
   return (
     <form className="space-y-4" onSubmit={event => {
@@ -37,15 +42,10 @@ export function SourceOrganizationFields({ sourceId, organization, commit, onDon
         <TextArea id={noteId} value={note} maxLength={SOURCE_NOTE_LIMIT} rows={3}
           className={`${FIELD} py-2`} onChange={event => setNote(event.target.value)} />
       </label>
-      <label htmlFor={groupFieldId} className="block space-y-1.5">
-        <span className="text-[14px] font-medium text-on">{tr("分组")}</span>
-        <SourceSelect id={groupFieldId} value={group} onChange={event => setGroup(event.target.value)}>
-          <option value="">{tr("未分组")}</option>
-          {group && !organization.groups.some(item => item.id === group) &&
-            <option value={group} disabled>{tr("所选分组已不存在")}</option>}
-          {organization.groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </SourceSelect>
-      </label>
+      <div className="space-y-1.5">
+        <label htmlFor={groupFieldId} className="block text-[14px] font-medium text-on">{tr("分组")}</label>
+        <SourceSelect id={groupFieldId} label={tr("分组")} value={group} groups={[{ options: groupOptions }]} onChange={setGroup} />
+      </div>
       {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
       <div className="flex justify-end gap-3">
         <Button type="button" variant="secondary" className={BUTTON} onClick={onDone}>{tr("取消")}</Button>
