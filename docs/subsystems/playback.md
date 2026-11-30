@@ -122,6 +122,9 @@
   （开启减速时慢放/加速两态平滑过渡色标与箭头方向）。长按调速只临时改变倍速，松手恢复原速度；不提供拖动到顶部胶囊
   的持久锁定，持久倍速统一通过全屏倍速按钮或「更多」里的倍速选项设置。全屏 overlay 的 touch-action
   固定为 none，避免原生 pan-y 把视觉横滑取消掉。移动端/平板横屏全屏仅在播放页活跃期间由竖屏真实旋转至横屏时自动触发（横屏旋回竖屏自动退出；过滤输入法导致的纯高度收缩）；横屏冷启动、从其他页面切回首页或点开视频时仅同步视口方向基线而不默认进全屏，退出全屏时也仅在进入时曾主动旋转竖屏的情况下才恢复竖屏方向（`useFeedViewport.ts` / `useFsOrientation.ts`）。`useFeedViewport` 在横竖屏旋转、进出全屏与 `ResizeObserver` 监听到容器高度变化时，通过同步 `fsRef`、滚动抑制窗口与按 `idxRef.current * clientHeight`（全屏为 `0`）立即重锚 `scrollTop`，绝不在旋转回调中用 `scrollTop / clientHeight` 反算 `index`，防止非首条视频自动或手动切横屏时跳到其他视频（#337）。首次播放的长按倍速引导层（`MobileHoldGuide`）通过 `max-width: none` 全幅铺满宽屏/平板视口，仅在高度 `<= 520px` 时启用紧凑横排底部布局。
+- 手动点「全屏」与系统旋转都以已经激活的剧集为锚点，不提交旋转、回弹或尚未落定的列表滑动
+  （#350、#337）。进出移动沉浸全屏与桌面窗口全屏都会取消待定切剧；Windows 仍走原生窗口全屏，
+  只展示当前条目（#270）。全屏以外，几何和目标条目都稳定的列表滑动仍可切剧。
 - 媒体错误：hls fatal 与原生 `mediaErrorMessage` 均经 `formatErrorWithCode` 输出统一媒体代号
   （`MEDIA_NET`/`MEDIA_DECODE`/`MEDIA_UNSUPPORTED`/`MEDIA_ERR`），诊断细节写入 `window.__hlsErr` 与日志；
   手动重试走同一个 `useProxyPlaybackRecovery` 路径。
@@ -151,6 +154,7 @@
 ```sh
 pnpm build
 pnpm test:playback --scenarios seek,legacy,lifecycle,gesture,proxy,portrait-fit,ios-native,recovery,review,tv
+pnpm test:playback --scenarios fullscreen-identity
 node scripts/test-ios-native-media.mjs
 cargo test --manifest-path src-tauri/Cargo.toml --lib
 ```
@@ -158,6 +162,9 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib
 `pnpm test:playback` 使用本地 HLS fixture，需要 FFmpeg 和 Chromium；它不能替代
 iOS WKWebView、Android WebView、Linux GStreamer 的实机矩阵。`test:ios-native-media`
 检查前端传输契约，不证明真机 AVFoundation 已通过。上述命令是验证入口，不代表本轮已经运行。
+`fullscreen-identity` 属于标准版 CI 核心分片：从第 2 条视频验证手动全屏前的过时滚动偏移、
+CSS 横屏到系统横屏、自动旋转回合和退出时的列表重锚；Windows 分支验证窗口全屏调用、
+活动条目的可见性与全屏合成样式，不验证 WebView2 硬件叠加层。
 `tv` 场景入口是 `scripts/test-tv-remote.mjs`（mock Tauri IPC、真实 TV bootstrap）。视口 resize 后
 必须等焦点提交并断言 `activeElement` 命中目标控件（未命中重试一次），再读焦点派生样式；
 不得在与 resize 同一次 evaluate 里同步断言 `:focus` 样式。
