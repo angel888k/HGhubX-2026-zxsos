@@ -297,7 +297,8 @@ async function gestureChecks(page) {
   const holdBox = await surface.boundingBox();
   assert(holdBox, 'Gesture surface must expose a hold target');
   const holdPoint = { x: holdBox.x + holdBox.width * .25, y: holdBox.y + holdBox.height * .48 };
-  const slidePoint = { ...holdPoint, x: holdPoint.x + 56 };
+  const slidePoint = { x: holdPoint.x + 48, y: holdPoint.y + 36 };
+  const reversePoint = { ...slidePoint, x: holdPoint.x + 18 };
   const initialVideo = await video.elementHandle();
   const getScrollTop = () => surface.evaluate(el => el.closest("section").parentElement.scrollTop);
   const scrollTop = await getScrollTop();
@@ -314,14 +315,21 @@ async function gestureChecks(page) {
     const target = page.locator('[data-speed-lock-target]');
     assert.equal(await target.getAttribute("data-armed"), "false", "A stationary hold must not arm the lock");
     const lockBox = await target.boundingBox();
-    assert(lockBox, "The speed-lock target must be reachable from the holding point");
-    await touch("touchMove", { x: lockBox.x + lockBox.width / 2, y: lockBox.y + lockBox.height / 2 });
+    assert(lockBox, "The speed-lock target must have a visible hit area");
+    const lockPoint = { x: lockBox.x + lockBox.width / 2, y: lockBox.y + lockBox.height / 2 };
+    assert.ok(Math.hypot(lockPoint.x - holdPoint.x, lockPoint.y - holdPoint.y) <= 90,
+      "The speed-lock target center must be within 90 px of the holding point");
+    await touch("touchMove", lockPoint);
     await page.locator('[data-speed-lock-target][data-armed="true"]').waitFor({ state: "visible", timeout: 3000 });
     assert.equal(await initialVideo.evaluate(el => el === document.querySelector("video")), true,
       "Dragging a held playback gesture into the lock zone must keep the current video");
     assert.ok(Math.abs(await getScrollTop() - scrollTop) <= 1, "A speed-lock drag must not scroll the feed");
+    await touch("touchMove", holdPoint);
+    await page.locator('[data-speed-lock-target][data-armed="false"]').waitFor({ state: "visible" });
     await touch("touchMove", slidePoint);
     await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 2.5);
+    await touch("touchMove", reversePoint);
+    await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 2);
     await touch("touchEnd");
     touching = false;
     await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 1);
