@@ -10,6 +10,7 @@ import TvQrSyncModal from "./TvQrSyncModal";
 import ContentPreferencesSettings from "./ContentPreferencesSettings";
 import SettingsSection from "./SettingsSection";
 import SettingsDisclosure from "./SettingsDisclosure";
+import ReleaseNotes from "./ReleaseNotes";
 import { UsageAgreementText } from "../../shared/ui/UsageAgreement";
 import { USAGE_AGREEMENT_VERSION } from "../../shared/storage/usageAgreement";
 import { autoLineEnabled, setAutoLine } from "../../shared/network/autoLine";
@@ -680,14 +681,12 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
 
       <Modal label={tr("发现新版本")} open={!!update?.has_update} onClose={() => setUpdate(null)} width={392}>
         <div className="p-5">
-          <div className="text-[16px] font-bold text-on">{tr("发现新版本")}</div>
+          <h2 className="text-[16px] font-bold text-on">{tr("发现新版本")}</h2>
           <p className="text-[12px] text-mut mt-1.5">
             v{update?.current} → <b className="text-on">v{update?.latest}</b>
             {update?.published_at ? ` · ${update.published_at.slice(0, 10)}` : ""}
           </p>
-          {!!update?.notes && (
-            <Surface className="mt-3 max-h-[180px] scroll-y rounded-(--r-sm) bg-s2 p-3 text-[12px] text-mut whitespace-pre-wrap leading-relaxed">{update.notes}</Surface>
-          )}
+          {!!update?.notes && <ReleaseNotes notes={update.notes} />}
           <div className="flex gap-2 mt-4">
             <Button variant="secondary" onClick={() => setUpdate(null)} disabled={!!updating} className="flex-1 min-h-11">{tr("稍后")}</Button>
             <Button variant="primary" onClick={() => void doUpdate()} disabled={!!updating} className="flex-1 min-h-11 font-semibold">

@@ -201,7 +201,7 @@ export default function LinePicker({ open, onClose }: { open: boolean; onClose: 
         </div>}
         <GroupHead title={tr("自定义镜像")} hint={tr("保存后使用手动选线")} />
         <Surface className="rounded-(--r-md) bg-s2 px-3.5 py-3">
-          <form onSubmit={event => { event.preventDefault(); saveCustom(); }}>
+          <form noValidate onSubmit={event => { event.preventDefault(); saveCustom(); }}>
             <label htmlFor="custom-line-address" className="block text-[14px] text-on mb-2">{tr("镜像地址")}</label>
             <Input id="custom-line-address" aria-label={tr("镜像地址")} value={custom} disabled={busyAll}
               className="min-h-12 w-full min-w-0 text-[14px]" type="url" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false}
