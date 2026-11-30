@@ -132,7 +132,7 @@ export function PostsPage({ onBack, wide }: { onBack: () => void; wide: boolean 
             <Button disabled={loading} onClick={() => loadMore()} className="text-primary pressable">{tr("重试")}</Button>
           </div>
         )}
-        {!loading && !err && items.length > 0 && page < pages && autoLoadPaused && <Button onClick={() => loadMore()} className="w-full mt-3">{tr("加载更多")}</Button>}
+        {!loading && !err && items.length > 0 && page < pages && autoLoadPaused && <Button variant="secondary" onClick={() => loadMore()} className="w-full mt-3 text-[13px]">{tr("加载更多")}</Button>}
         {loading && items.length > 0 && <div className="flex justify-center py-2"><Loader className="w-6 h-6 spinner" /></div>}
       </div>
       {searching && capabilities.search && <InplaceSearch kind="post" postLabel={tr("图文帖子")} wide={wide} onClose={() => setSearching(false)} onOpenPost={(p) => push({ kind: "post", id: p.id })} />}

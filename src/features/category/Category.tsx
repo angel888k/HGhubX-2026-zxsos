@@ -613,7 +613,7 @@ export function ChannelPage({ cate, name, onBack, wide, sorts }: {
         <div ref={sentinel} className="h-10" aria-hidden="true" />
         {loading && visibleItems.length > 0 && <div className="flex justify-center py-3"><Loader className="w-6 h-6 spinner" /></div>}
         {!loading && !err && !replacing && metricSort === "default" && page < pages && autoLoadPaused && (
-          <div className="flex justify-center"><Button onClick={() => { setEmptyStreak(0); void loadMore(); }} className="my-3 px-4 text-primary">{tr("加载更多")}</Button></div>
+          <div className="flex justify-center"><Button variant="secondary" onClick={() => { setEmptyStreak(0); void loadMore(); }} className="my-3 text-[13px]">{tr("加载更多")}</Button></div>
         )}
         {!loading && !replacing && !err && (metricSort === "default" ? page >= pages : metricVisible >= sortedItems.length) && visibleItems.length > 0 && (
           <div className="text-center text-[12px] text-dim py-3">{tr("— 已经到底啦 —")}</div>
