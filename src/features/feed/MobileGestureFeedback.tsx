@@ -16,20 +16,24 @@ export default function MobileGestureFeedback({ cue, lockedRate, onUnlock }: {
       <IChevR size={16} className={cue.zone === "left" ? "rotate-180" : ""} />
       <span>{jumpLabel}</span>
     </div>}
-    {cue?.kind === "fast" && <div className="mobile-gesture-cue mobile-speed-tuning" data-side="center"
-      role="status" aria-label={tr("临时 {0} 倍速", cue.rate)}>
-      <IChevR size={15} className={`rotate-180 ${cue.armed || cue.rate <= HOLD_SPEED_STEPS[0] ? "opacity-30" : ""}`} />
-      <span>{cue.rate}×</span>
-      <IChevR size={15} className={cue.armed || cue.rate >= HOLD_SPEED_STEPS[HOLD_SPEED_STEPS.length - 1] ? "opacity-30" : ""} />
+    {(cue?.kind === "fast" || lockedRate > 0) && <div className="mobile-speed-hud">
+      {cue?.kind === "fast" ? (
+        <div data-speed-lock-target data-armed={cue.armed} className="mobile-speed-pill" role="status"
+          aria-label={`${tr("临时 {0} 倍速", cue.rate)} · ${cue.armed ? tr("松手锁定") : tr("上滑锁定")}`}>
+          {!cue.armed && <IChevR size={14} className={`rotate-180 ${cue.rate <= HOLD_SPEED_STEPS[0] ? "opacity-30" : ""}`} />}
+          <span className="mobile-speed-pick">{cue.rate}×</span>
+          {!cue.armed && <IChevR size={14} className={cue.rate >= HOLD_SPEED_STEPS[HOLD_SPEED_STEPS.length - 1] ? "opacity-30" : ""} />}
+          <span className="mobile-speed-lock-caption">
+            {cue.armed ? <ILockF size={14} /> : <IChevronUp size={14} />}
+            {cue.armed ? tr("松手锁定") : tr("上滑锁定")}
+          </span>
+        </div>
+      ) : (
+        <Button data-speed-lock-active className="mobile-speed-pill mobile-speed-lock-active mobile-idle-chrome"
+          aria-label={tr("解除倍速锁定")} onClick={onUnlock}>
+          <ILockF size={15} /><span className="mobile-speed-pick">{lockedRate}×</span>
+        </Button>
+      )}
     </div>}
-    {cue?.kind === "fast" && <div data-speed-lock-target data-armed={cue.armed}
-      className="mobile-speed-lock-feedback" role="status">
-      {cue.armed ? <ILockF size={15} /> : <IChevronUp size={16} />}
-      <span>{cue.armed ? tr("松手锁定") : tr("上滑锁定")}</span>
-    </div>}
-    {lockedRate > 0 && <Button data-speed-lock-active className="mobile-speed-lock-active mobile-idle-chrome"
-      aria-label={tr("解除倍速锁定")} onClick={onUnlock}>
-      <ILockF size={15} /><span>{lockedRate}×</span>
-    </Button>}
   </>;
 }
