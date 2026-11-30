@@ -92,7 +92,7 @@ export function PostsPage({ onBack, wide }: { onBack: () => void; wide: boolean 
             <Button onClick={() => setSearching(true)} aria-label={tr("搜索帖子")} className="ios-nav-btn"><ISearch size={18} /></Button>
           )}
         </div>
-        {categories.length > 0 && (
+        {categories.length > 1 && (
           <div className="ios-subpage-inner ios-channel-tabs pb-3 flex flex-wrap items-center gap-1.5">
             {categories.map((cat) => (
               <Button key={cat.route} aria-pressed={selectedRoute === cat.route}
