@@ -8,6 +8,7 @@ import { useStore } from "../../shared/model/store";
 import { Modal, Sheet } from "../../shared/ui/ui";
 import { ICheck, IClose, IRefresh, ISettings } from "../../shared/ui/icons";
 import { tr } from "../../shared/i18n";
+import "../../styles/line-picker.css";
 
 type ProbeMap = Record<string, LineProbe>;
 
@@ -30,8 +31,8 @@ function Row({ item, current, probe, busy, disabled, onPick, onProbe }: {
         className={`text-[12px] tabular-nums shrink-0 ${probe ? (probe.ok ? "text-mint" : "text-danger") : "text-dim"}`}>
         {busy ? "…" : probe ? (probe.ok ? `${probe.ms}ms` : probe.status ? `HTTP ${probe.status}` : tr("失败")) : "—"}
       </span>
-      <Button onClick={() => onProbe(item.url)} disabled={busy || disabled}
-        className="shrink-0 h-7 px-2.5 rounded-(--r-sm) bg-s4 text-[12px] text-on/80 pressable disabled:opacity-50">{tr("检测")}</Button>
+      <Button variant="secondary" onClick={() => onProbe(item.url)} disabled={busy || disabled}
+        className="line-picker-probe-action shrink-0">{tr("检测")}</Button>
     </div>
   );
 }
@@ -39,10 +40,12 @@ function Row({ item, current, probe, busy, disabled, onPick, onProbe }: {
 /* 分组头：标题 + 说明 + 右侧动作。 */
 function GroupHead({ title, hint, actions }: { title: string; hint: string; actions?: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 px-1 mt-4 mb-1.5 first:mt-1">
-      <span className="text-[12px] font-semibold text-dim tracking-wide shrink-0">{title}</span>
-      <span className="text-[12px] text-dim truncate min-w-0 flex-1">{hint}</span>
-      {actions && <div className="ml-auto shrink-0 flex items-center gap-2.5">{actions}</div>}
+    <div className="flex flex-wrap items-center gap-2 px-1 mt-4 mb-1.5 first:mt-1">
+      <div className="flex min-w-0 grow basis-[min(9rem,100%)] items-center gap-2">
+        <span className="text-[12px] font-semibold text-dim tracking-wide shrink-0">{title}</span>
+        <span className="text-[12px] text-dim truncate min-w-0 flex-1">{hint}</span>
+      </div>
+      {actions && <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{actions}</div>}
     </div>
   );
 }
@@ -184,7 +187,7 @@ export default function LinePicker({ open, onClose }: { open: boolean; onClose: 
   const body = (
     <div className="flex flex-col min-h-0" style={{ maxHeight: isMobile ? "74dvh" : "min(72dvh, 620px)" }}>
       <div className="shrink-0 flex items-center gap-2 px-4 pt-3 pb-2">
-        <span className="w-8 h-8 rounded-full bg-s3 flex items-center justify-center text-primary"><ISettings size={16} /></span>
+        <span className="ios-setting-icon" aria-hidden="true"><ISettings size={16} /></span>
         <div className="flex-1 min-w-0">
           <div className="text-[15px] font-bold text-on leading-tight">{tr("线路")}</div>
           <div className="text-[12px] text-mut mt-0.5 truncate">{tr("当前：{0}", state ? (hostOf(state.base) || tr("未设置")) : tr("读取中…"))}</div>
@@ -217,8 +220,8 @@ export default function LinePicker({ open, onClose }: { open: boolean; onClose: 
           title={tr("固定线路")}
           hint={tr("需代理 / 非大陆网络")}
           actions={
-            <Button onClick={() => probe(fixed, "fixed")} disabled={busyAll || !fixed.length}
-              className="text-[12px] text-primary pressable disabled:opacity-50">
+            <Button variant="secondary" onClick={() => probe(fixed, "fixed")} disabled={busyAll || !fixed.length}
+              className="line-picker-probe-action">
               {probing === "fixed" ? tr("检测中…") : tr("全部检测")}
             </Button>
           }
@@ -237,12 +240,12 @@ export default function LinePicker({ open, onClose }: { open: boolean; onClose: 
           actions={
             <>
               <Button onClick={() => { void readMirrors(); }} disabled={loadingMirrors}
-                className="inline-flex items-center gap-1 text-[12px] text-primary pressable disabled:opacity-50">
+                className="inline-flex min-h-11 items-center gap-1 px-2 text-[12px] font-medium text-mut">
                 <IRefresh size={12} />{loadingMirrors ? tr("获取中…") : tr("刷新")}
               </Button>
               {!!mirrorItems.length && (
-                <Button onClick={() => probe(mirrorItems, "mirrors")} disabled={busyAll}
-                  className="text-[12px] text-primary pressable disabled:opacity-50">
+                <Button variant="secondary" onClick={() => probe(mirrorItems, "mirrors")} disabled={busyAll}
+                  className="line-picker-probe-action">
                   {probing === "mirrors" ? tr("检测中…") : tr("全部检测（{0}）", mirrorItems.length)}
                 </Button>
               )}

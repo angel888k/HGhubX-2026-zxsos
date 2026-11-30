@@ -340,7 +340,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
     <div className="flex flex-col min-h-0 max-h-[82dvh]">
       <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3.5 border-b border-s3">
         <div className="flex items-center gap-2 min-w-0">
-          <ILink size={16} className="text-primary shrink-0" />
+          <span className="ios-setting-icon" aria-hidden="true"><ILink size={16} /></span>
           <h2 ref={organizationTitle} tabIndex={-1} className="text-[16px] font-bold text-on truncate">{panelTitle}</h2>
         </div>
         <Button onClick={closePanel} aria-label={organizationView ? tr("返回") : tr("关闭")} className="ios-icon-button">
@@ -370,12 +370,12 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
             </>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[13px] font-semibold text-on">{tr("导入视频源")}</span>
-                <div className="flex items-center gap-2">
-                  {isMobile && <Button disabled={sourceActionsBusy} onClick={() => setScanOpen(true)} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable inline-flex items-center gap-1"><IScan size={12} /> {tr("扫码")}</Button>}
-                  <Button onClick={pasteClipboard} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">{tr("粘贴")}</Button>
-                  <Button onClick={() => fileRef.current?.click()} className="h-7 px-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable">{tr("文件")}</Button>
+                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                  {isMobile && <Button variant="secondary" disabled={sourceActionsBusy} onClick={() => setScanOpen(true)} className={`${SOURCE_ACTION} inline-flex items-center gap-1.5`}><IScan size={14} /> {tr("扫码")}</Button>}
+                  <Button variant="secondary" onClick={pasteClipboard} className={SOURCE_ACTION}>{tr("粘贴")}</Button>
+                  <Button variant="secondary" onClick={() => fileRef.current?.click()} className={SOURCE_ACTION}>{tr("文件")}</Button>
                   <input ref={fileRef} type="file" accept=".json,.hgsrc,.txt" className="hidden" onChange={(e) => void onFilePick(e.target.files?.[0])} />
                 </div>
               </div>
@@ -386,7 +386,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
                 className="w-full h-20 p-2.5 rounded-(--r-sm) bg-s3 text-[12px] text-on font-mono resize-none"
               />
               {error && <p role="alert" className="text-[12px] text-danger break-words">{error}</p>}
-              <Button disabled={busy || sourceActionsBusy || !draft.trim()} onClick={() => void doImport()} className="w-full h-9 rounded-(--r-ctl) brand-grad text-[13px] font-semibold text-on-primary pressable disabled:opacity-50">
+              <Button variant="primary" disabled={busy || sourceActionsBusy || !draft.trim()} onClick={() => void doImport()} className="w-full min-h-11 px-5 text-[13px] font-semibold">
                 {busy ? tr("导入中…") : tr("导入")}
               </Button>
             </>
@@ -516,7 +516,7 @@ export default function SourceManager({ open, onClose }: { open: boolean; onClos
           {!state?.sources.length ? (
             <Surface className="rounded-(--r-md) bg-s2 p-4 text-center space-y-2.5">
               <div className="text-[12px] text-mut">{tr("暂无视频源")}</div>
-              <Button disabled={busy} onClick={() => void tryDemoOffline()} className="h-8 px-3 rounded-(--r-sm) bg-s3 text-[12px] text-on pressable disabled:opacity-50">
+              <Button variant="secondary" disabled={busy} onClick={() => void tryDemoOffline()} className={`${SOURCE_ACTION} max-w-full`}>
                 {tr("试用离线示例源")}
               </Button>
             </Surface>

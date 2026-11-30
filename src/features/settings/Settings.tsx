@@ -9,6 +9,7 @@ import SourceManager from "./SourceManager";
 import TvQrSyncModal from "./TvQrSyncModal";
 import ContentPreferencesSettings from "./ContentPreferencesSettings";
 import SettingsSection from "./SettingsSection";
+import SettingsDisclosure from "./SettingsDisclosure";
 import { UsageAgreementText } from "../../shared/ui/UsageAgreement";
 import { USAGE_AGREEMENT_VERSION } from "../../shared/storage/usageAgreement";
 import { autoLineEnabled, setAutoLine } from "../../shared/network/autoLine";
@@ -541,14 +542,9 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               </div>
               <IChevR size={15} className="text-mut" />
             </Button>
-            {playbackLog.path && <details className="ios-settings-log-path">
-              <summary className="ios-settings-row">
-                <span className="ios-setting-icon" aria-hidden="true"><IFileText size={16} /></span>
-                <span className="flex-1 min-w-0 text-[14px] text-on">{tr("查看日志保存位置")}</span>
-                <IChevR size={15} aria-hidden="true" className="ios-settings-chevron text-mut" />
-              </summary>
-              <p className="break-all select-text px-[18px] pb-3 text-[12px] text-mut">{playbackLog.path}</p>
-            </details>}
+            {playbackLog.path && <SettingsDisclosure title={tr("查看日志保存位置")} icon={<IFileText size={16} />}>
+              {playbackLog.path}
+            </SettingsDisclosure>}
           </>)}
           {section("about", <IInfo size={16} />, `v${APP_VERSION}`, <>
             <Button onClick={checkUpdate} disabled={checking} className="ios-settings-row text-left pressable disabled:opacity-60">
@@ -698,7 +694,9 @@ export default function Settings({ onBack, initialSection }: { onBack: () => voi
               {updating || tr("前往下载")}
             </Button>
           </div>
-          <details className="text-[12px] text-mut mt-2.5"><summary className="py-3 cursor-pointer">{tr("下载地址")}</summary><p className="break-all select-text">{update?.url}</p></details>
+          <div className="mt-2.5">
+            <SettingsDisclosure title={tr("下载地址")} icon={<ILink size={16} />}>{update?.url}</SettingsDisclosure>
+          </div>
         </div>
       </Modal>
     </div>
