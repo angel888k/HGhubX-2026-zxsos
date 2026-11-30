@@ -83,10 +83,10 @@ export function useFeedTouchGestures({
     pointersRef.current.clear();
   }, [playUrl, pinchRef]);
 
-  const updateHold = ({ step, lock, armed }: SpeedHold) => {
+  const updateHold = ({ step, armed }: SpeedHold) => {
     const temporaryRate = HOLD_SPEED_STEPS[step];
     setHoldSpeed(temporaryRate);
-    setCue({ kind: "fast", rate: temporaryRate, lock, armed });
+    setCue({ kind: "fast", rate: temporaryRate, armed });
   };
 
   const stopHold = () => {
@@ -211,7 +211,7 @@ export function useFeedTouchGestures({
         const hold = moveSpeedHold(before, point);
         g.hold = hold;
         if (hold.armed && !before.armed) triggerHaptic("tick");
-        if (hold.step !== before.step || hold.lock !== before.lock || hold.armed !== before.armed) updateHold(hold);
+        if (hold.step !== before.step || hold.armed !== before.armed) updateHold(hold);
       }
       return;
     }

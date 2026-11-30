@@ -6,13 +6,14 @@ const HOLD_SPEED_NOTCH_PX = 28;
 const SPEED_REVERSAL_SLOP_PX = 6;
 const LOCK_APPROACH_PX = 22;
 const LOCK_RETREAT_PX = 14;
-const LOCK_UP_PX = 32;
+const LOCK_APPROACH_SIDE_PX = 88;
+const LOCK_ZONE_FRACTION = .36;
+const LOCK_IN_ZONE_TRAVEL_PX = 8;
 export const SIDE_ZONE_FRACTION = 0.30;
 export type GestureZone = "left" | "center" | "right";
-export type SpeedLockTarget = { x: number; y: number; width: number; height: number };
 export type MobileGestureCue =
   | { kind: "jump"; zone: "left" | "right"; seconds: number }
-  | { kind: "fast"; rate: number; lock: SpeedLockTarget | null; armed: boolean };
+  | { kind: "fast"; rate: number; armed: boolean };
 export type SpeedHold = {
   step: number;
   anchorX: number;
@@ -20,7 +21,7 @@ export type SpeedHold = {
   direction: -1 | 0 | 1;
   laneX: number;
   laneY: number;
-  lock: SpeedLockTarget | null;
+  lowPoint: { x: number; y: number };
   approachingLock: boolean;
   armed: boolean;
 };
@@ -48,26 +49,6 @@ export function clampGestureSeek(time: number, duration: number) {
   return Math.max(0, Math.min(duration - 0.4, time));
 }
 
-/** Keep the lock above the thumb and fully inside the visible stage. */
-function getSpeedLockTarget(x: number, y: number, width: number, height: number): SpeedLockTarget | null {
-  const halfHeight = 24;
-  const minY = Math.min(72, height * .18, y - LOCK_UP_PX);
-  if (minY < halfHeight + 4 || width < 180) return null;
-  const size = Math.min(144, Math.max(108, width * .30));
-  const inset = size / 2 + 10;
-  return {
-    x: Math.max(inset, Math.min(width - inset, x)),
-    y: Math.max(minY, y - Math.min(82, Math.max(56, height * .13))),
-    width: size,
-    height: halfHeight * 2,
-  };
-}
-
-function hitSpeedLock(target: SpeedLockTarget | null, x: number, y: number, startY: number) {
-  return !!target && startY - y >= LOCK_UP_PX
-    && Math.abs(target.x - x) <= target.width / 2 && Math.abs(target.y - y) <= target.height / 2;
-}
-
 export function startSpeedHold(point: HoldPoint, baseRate: number): SpeedHold {
   return {
     step: baseRate >= 2 ? 2 : 1,
@@ -76,7 +57,7 @@ export function startSpeedHold(point: HoldPoint, baseRate: number): SpeedHold {
     direction: 0,
     laneX: point.x,
     laneY: point.y,
-    lock: getSpeedLockTarget(point.x, point.y, point.width, point.height),
+    lowPoint: { x: point.x, y: point.y },
     approachingLock: false,
     armed: false,
   };
@@ -99,31 +80,37 @@ function trackSpeedDetent(hold: SpeedHold, x: number) {
 }
 
 export function moveSpeedHold(hold: SpeedHold, point: HoldPoint): SpeedHold {
+  const boundary = point.height * LOCK_ZONE_FRACTION;
+  const inUpperZone = point.width > 0 && point.height > 0 && point.x >= 0 && point.x <= point.width
+    && point.y >= 0 && point.y <= boundary;
+  const lowPoint = point.y > hold.lowPoint.y ? { x: point.x, y: point.y } : hold.lowPoint;
+  const upFromLow = lowPoint.y - point.y;
+  // Entry from below works across the full width. A hold begun inside still needs an upward gesture.
+  const armed = inUpperZone && (hold.armed || lowPoint.y > boundary
+    || (upFromLow >= LOCK_IN_ZONE_TRAVEL_PX && upFromLow >= Math.abs(point.x - lowPoint.x) * 1.2));
   const dx = point.x - hold.laneX;
   const rise = hold.laneY - point.y;
-  const lock = hold.lock;
-  const insideLock = hitSpeedLock(lock, point.x, point.y, hold.laneY);
-  const approachingLock = !!lock && (hold.approachingLock
-    ? rise >= LOCK_RETREAT_PX && Math.abs(point.x - lock.x) <= lock.width / 2 + 28
-    : rise >= LOCK_APPROACH_PX && (rise >= Math.abs(dx) * 1.2 || insideLock));
+  const approachingLock = armed || (!hold.armed && (hold.approachingLock
+    ? rise >= LOCK_RETREAT_PX && Math.abs(dx) <= LOCK_APPROACH_SIDE_PX
+    : rise >= LOCK_APPROACH_PX && rise >= Math.abs(dx) * 1.2));
   if (approachingLock) {
-    // Once an upward approach has won, leave both the target and rate still until the user retreats.
-    return hold.approachingLock && insideLock === hold.armed
-      ? hold : { ...hold, approachingLock: true, armed: insideLock };
+    // An upward approach freezes the selected rate but never changes the area's geometry.
+    return hold.approachingLock && armed === hold.armed && lowPoint === hold.lowPoint
+      ? hold : { ...hold, lowPoint, approachingLock: true, armed };
   }
 
-  // Thumb arcs can tune at a different height. After leaving the lock approach, start a fresh horizontal move.
+  // A retreat cancels the lock and starts a fresh horizontal move.
   const tuning = hold.approachingLock
     ? { step: hold.step, anchorX: point.x, extremeX: point.x, direction: 0 as const }
     : trackSpeedDetent(hold, point.x);
   const steer = hold.approachingLock || (Math.abs(dx) >= 12 && (rise <= 0 || Math.abs(dx) >= rise * .84));
-  if (!steer && tuning.step === hold.step && tuning.anchorX === hold.anchorX
+  if (!steer && lowPoint === hold.lowPoint && tuning.step === hold.step && tuning.anchorX === hold.anchorX
     && tuning.extremeX === hold.extremeX && tuning.direction === hold.direction) return hold;
   return {
     ...tuning,
     laneX: steer ? point.x : hold.laneX,
     laneY: steer ? point.y : hold.laneY,
-    lock: steer ? getSpeedLockTarget(point.x, point.y, point.width, point.height) : lock,
+    lowPoint,
     approachingLock: false,
     armed: false,
   };

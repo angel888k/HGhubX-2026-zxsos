@@ -586,7 +586,7 @@ html.theme-light .article-body blockquote { background: rgba(43, 40, 36, .045); 
 
 /* Mobile gesture feedback is positioned in player coordinates; avoid blurring the video layer. */
 .mobile-gesture-cue,
-.mobile-speed-lock-target,
+.mobile-speed-lock-feedback,
 .mobile-speed-lock-active.ios-button {
   position:absolute; z-index:45; display:flex; align-items:center; justify-content:center; gap:5px;
   padding:7px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.2);
@@ -599,14 +599,16 @@ html.theme-light .article-body blockquote { background: rgba(43, 40, 36, .045); 
 .mobile-gesture-cue[data-side="right"] { right:6%; }
 .mobile-gesture-cue[data-side="center"] { left:50%; transform:translateX(-50%); }
 .mobile-gesture-cue.mobile-speed-tuning { min-width:88px; transform:translate(-50%,-50%); white-space:nowrap; }
-.mobile-speed-lock-target {
-  transform:translate(-50%,-50%); border-style:dashed; pointer-events:none;
-  transition:background-color .16s ease,border-color .16s ease; box-sizing:border-box;
+/* Status only. The lock hit area is the upper player, not this label. */
+.mobile-speed-lock-feedback {
+  left:50%; top:calc(45% + 36px); transform:translate(-50%,-50%);
+  pointer-events:none; white-space:nowrap; transition:background-color .16s ease,color .16s ease;
 }
-.mobile-speed-lock-target[data-armed="true"] { background:#e8f2ff; color:#17253b; border-color:#e8f2ff; border-style:solid; }
+.mobile-speed-lock-feedback svg { flex:none; }
+.mobile-speed-lock-feedback[data-armed="true"] { background:#fff; color:#19191d; }
 .mobile-speed-lock-active.ios-button { right:calc(12px + var(--sar,0px)); top:36%; min-width:58px; min-height:44px; }
 .fs-landscape .mobile-speed-lock-active.ios-button { right:calc(12px + var(--sab,0px)); }
-@media(prefers-reduced-motion:reduce) { .mobile-speed-lock-target { transition:none; } }
+@media(prefers-reduced-motion:reduce) { .mobile-speed-lock-feedback { transition:none; } }
 
 /* OLED burn-in protection: static chrome pixel shift and an idle scrim. */
 html[data-oled-guard="on"] .ios-mobile-nav .hg-glass,

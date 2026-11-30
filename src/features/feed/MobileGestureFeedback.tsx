@@ -17,15 +17,13 @@ export default function MobileGestureFeedback({ cue, lockedRate, onUnlock }: {
       <span>{jumpLabel}</span>
     </div>}
     {cue?.kind === "fast" && <div className="mobile-gesture-cue mobile-speed-tuning" data-side="center"
-      style={cue.lock ? { left: cue.lock.x, top: cue.lock.y + 48 } : undefined}
       role="status" aria-label={tr("临时 {0} 倍速", cue.rate)}>
       <IChevR size={15} className={`rotate-180 ${cue.armed || cue.rate <= HOLD_SPEED_STEPS[0] ? "opacity-30" : ""}`} />
       <span>{cue.rate}×</span>
       <IChevR size={15} className={cue.armed || cue.rate >= HOLD_SPEED_STEPS[HOLD_SPEED_STEPS.length - 1] ? "opacity-30" : ""} />
     </div>}
-    {cue?.kind === "fast" && cue.lock && <div data-speed-lock-target data-armed={cue.armed}
-      className="mobile-speed-lock-target"
-      style={{ left: cue.lock.x, top: cue.lock.y, width: cue.lock.width, height: cue.lock.height }}>
+    {cue?.kind === "fast" && <div data-speed-lock-target data-armed={cue.armed}
+      className="mobile-speed-lock-feedback" role="status">
       {cue.armed ? <ILockF size={15} /> : <IChevronUp size={16} />}
       <span>{cue.armed ? tr("松手锁定") : tr("上滑锁定")}</span>
     </div>}
