@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   tagsCache: "hghubx_tags_cache_v1",
   sourceLibrary: "hghubx_source_library_v1",
   sourceOrganization: "hghubx_source_organization_v1",
+  sourceChecks: "hghubx_source_checks_v1",
   systemFont: "hghubx_system_font",
 } as const;
 
