@@ -225,6 +225,15 @@ async function gestureChecks(page) {
     const { promise, resolve } = Promise.withResolvers();
     window.__playGate = promise;
     window.__releasePlay = resolve;
+    const params = new URLSearchParams(location.search);
+    if (params.has("swipe-ep")) {
+      localStorage.setItem("hghubx_swipe_ep_v2", "1");
+      localStorage.setItem("hghubx_app_v1", JSON.stringify({ swipeEp: false }));
+      // Recreate initial tag verification, when the Feed scroller has not mounted yet.
+      localStorage.setItem("hghubx_content_preferences_v1", JSON.stringify({ blockedTags: ["unrelated-fixture-tag"] }));
+    } else if (params.has("rotation-keep")) {
+      localStorage.removeItem("hghubx_content_preferences_v1");
+    }
     window.__TAURI_INTERNALS__ = { invoke: async () => null };
   });
   await page.goto(`${report.ui}/tests/player-seek.html?diagnostics=1&swipe-ep=1&proxy=${encodeURIComponent(report.media)}`);
@@ -281,25 +290,50 @@ async function gestureChecks(page) {
     surface.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 92, pointerType: 'touch', button: 0, clientX: bounds.x + 220, clientY: bounds.y + 220 }));
   });
   await page.waitForFunction(() => !document.querySelector('[data-seek-bar]')?.dataset.scrubbing);
-  // 从原回退区发起临时加速，横滑调高后在锁定区之外松手，恢复原倍速。
+  // 让浏览器真正仲裁触摸：从原回退区长按上滑，锁定预览不能把画面交给列表滚动。
   await centerPlay.click();
   await page.waitForFunction(() => !document.querySelector("video").paused);
-  const holdBox = await page.locator('[data-mobile-hold-target]').first().boundingBox();
+  const surface = page.locator('[data-mobile-hold-target]').first();
+  const holdBox = await surface.boundingBox();
   assert(holdBox, 'Gesture surface must expose a hold target');
   const holdPoint = { x: holdBox.x + holdBox.width * .25, y: holdBox.y + holdBox.height * .48 };
   const slidePoint = { ...holdPoint, x: holdPoint.x + 56 };
-  const holdEvent = (type, { x, y }) => page.evaluate(({ type, x, y }) => {
-    const surface = document.querySelector('[data-mobile-hold-target]');
-    surface.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 94, pointerType: 'touch', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }));
-  }, { type, x, y });
-  await holdEvent('pointerdown', holdPoint);
-  await page.waitForFunction(() => document.querySelector('video')?.playbackRate === 2);
-  assert.equal(await page.locator('[data-speed-lock-target][data-armed="false"]').count(), 1,
-    'Holding at the original point offers a lock target without arming it');
-  await holdEvent('pointermove', slidePoint);
-  await page.waitForFunction(() => document.querySelector('video')?.playbackRate === 2.5);
-  await holdEvent('pointerup', slidePoint);
-  await page.waitForFunction(() => document.querySelector('video')?.playbackRate === 1);
+  const initialVideo = await video.elementHandle();
+  const getScrollTop = () => surface.evaluate(el => el.closest("section").parentElement.scrollTop);
+  const scrollTop = await getScrollTop();
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, point) => cdp.send("Input.dispatchTouchEvent", {
+    type,
+    touchPoints: point ? [{ x: Math.round(point.x), y: Math.round(point.y), id: 0 }] : [],
+  });
+  let touching = false;
+  try {
+    await touch("touchStart", holdPoint);
+    touching = true;
+    await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 2);
+    const target = page.locator('[data-speed-lock-target]');
+    assert.equal(await target.getAttribute("data-armed"), "false", "A stationary hold must not arm the lock");
+    const lockBox = await target.boundingBox();
+    assert(lockBox, "The speed-lock target must be reachable from the holding point");
+    await touch("touchMove", { x: lockBox.x + lockBox.width / 2, y: lockBox.y + lockBox.height / 2 });
+    await page.locator('[data-speed-lock-target][data-armed="true"]').waitFor({ state: "visible", timeout: 3000 });
+    assert.equal(await initialVideo.evaluate(el => el === document.querySelector("video")), true,
+      "Dragging a held playback gesture into the lock zone must keep the current video");
+    assert.ok(Math.abs(await getScrollTop() - scrollTop) <= 1, "A speed-lock drag must not scroll the feed");
+    await touch("touchMove", slidePoint);
+    await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 2.5);
+    await touch("touchEnd");
+    touching = false;
+    await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 1);
+  } finally {
+    if (touching) await touch("touchCancel").catch(() => {});
+    await cdp.detach();
+    await initialVideo.dispose();
+  }
+  // 恢复切集偏好，继续验证原先的连续切集和开关提示。
+  const swipeToggle = page.locator('button.mobile-playback-quick[aria-label*="上下划切集"]').first();
+  await swipeToggle.click();
+  assert.equal(await swipeToggle.getAttribute("aria-pressed"), "true", "Episode swipe must be enabled before the episode checks");
   // 2.2.0 反馈回归：切集过渡期（下一集地址未解析）手势 overlay 必须常驻。
   // 修复前第二划落在卸载后的封面/滚动列表上被丢弃或切到别的视频；修复后集数连加且视频不变。
   await page.evaluate(() => window.playerSeekFixture.setLogging(true));
@@ -320,7 +354,6 @@ async function gestureChecks(page) {
   await page.waitForFunction(() => window.playerSeekFixture.logs.some(e => e.event === 'play.resolve' && e.data.video_id === 991 && e.data.episode === 3));
   assert.equal(await page.evaluate(() => window.playerSeekFixture.logs.some(e => e.event === 'play.resolve' && e.data.video_id === 992)), false,
     'Fast episode swipes must stay on the same video');
-  const swipeToggle = page.locator('button.mobile-playback-quick[aria-label*="上下划切集"]').first();
   for (let i = 0; i < 3; i++) {
     await swipeToggle.click();
     await page.waitForTimeout(80);
