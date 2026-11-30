@@ -12,7 +12,6 @@ import { triggerHaptic } from "../../shared/lib/haptics";
 import { tr } from "../../shared/i18n";
 
 type Args = {
-  boxRef: RefObject<HTMLDivElement | null>;
   videoRef: RefObject<VideoHandle | null>;
   pinchRef: MutableRefObject<PinchState | null>;
   playbackClock: PlaybackClock;
@@ -36,7 +35,6 @@ type Args = {
   epMap: Record<number, number>;
   setEpMap: Dispatch<SetStateAction<Record<number, number>>>;
   episodesLength: number;
-  effectiveLength: number;
   go: (dir: number) => void;
   duration: number;
   playUrl: string;
@@ -49,9 +47,9 @@ type Args = {
 };
 
 export function useFeedTouchGestures({
-  boxRef, videoRef, pinchRef, playbackClock, isDesktop, active, controlsLocked, showHoldGuide, rate,
+  videoRef, pinchRef, playbackClock, isDesktop, active, controlsLocked, showHoldGuide, rate,
   rotated, fs, clean, setClean, idle, autoIdle, setIdle, arm, wake, swipeEp, kind, curId, epMap, setEpMap,
-  episodesLength, effectiveLength, go, duration, playUrl, playKey, setPanel, setTagMenu, toast, episodeToast,
+  episodesLength, go, duration, playUrl, playKey, setPanel, setTagMenu, toast, episodeToast,
 }: Args) {
   const [holdSpeed, setHoldSpeed] = useState(0);
   const [locked, setLocked] = useState<{ playKey: string; rate: number } | null>(null);
@@ -173,11 +171,11 @@ export function useFeedTouchGestures({
       timer: window.setTimeout(() => {
         const cur = gesture.current;
         if (!cur || cur.mode !== "idle") return;
-        cur.mode = "hold";
-        clearTap();
         const handle = videoRef.current;
         const video = handle?.el();
         if (!handle || !video || !handle.isActive() || document.hidden || lockedRate || video.paused) return;
+        cur.mode = "hold";
+        clearTap();
         cur.hold = startSpeedHold(point, rate);
         window.clearTimeout(cueTimer.current);
         updateHold(cur.hold);
@@ -287,8 +285,7 @@ export function useFeedTouchGestures({
       if (g.playing && active) videoRef.current?.play();
       return;
     }
-    /* 上下划手势（swipeEp 开启时 overlay 是 touch-action:none，
-       原生滚动不参与，这里抬手一次性判定；关着时走原生滚动切剧） */
+    /* 手机画面由指针手势独占；只有未进入长按的普通纵滑可以在松手时切集或切剧。 */
     if (!cancelled && e && g.mode === "pan") {
       const point = getHoldPoint(e.clientX, e.clientY, g.rect, g.rotation);
       const dy = point.y - g.startY;
@@ -319,7 +316,7 @@ export function useFeedTouchGestures({
           triggerHaptic("tick");
           return;
         }
-        if (swipeEp) { go(dir); return; }
+        if (!fs || swipeEp) { go(dir); return; }
       }
     }
     if (!cancelled && g.mode === "idle" && Date.now() - g.t < HOLD_DELAY_MS) {
@@ -371,17 +368,6 @@ export function useFeedTouchGestures({
   }, [active, controlsLocked, showHoldGuide, playKey, playUrl, rotated, fs]);
 
   useEffect(() => { setLocked(null); }, [playKey, active]);
-
-  /* 长按倍速期间禁止原生滚动，否则上滑会被列表吃掉、中断长按倍速 */
-  useEffect(() => {
-    if (isDesktop) return undefined;
-    const el = boxRef.current;
-    if (!el) return undefined;
-    const fn = (e: TouchEvent) => { if (e.cancelable && gesture.current?.hold) e.preventDefault(); };
-    el.addEventListener("touchmove", fn, { passive: false, capture: true });
-    return () => el.removeEventListener("touchmove", fn, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDesktop, effectiveLength]);
 
   /* —— 进度条拖动（旋转舞台下按 Y 轴换算） —— */
   const barPctAt = (clientX: number, clientY: number) => {

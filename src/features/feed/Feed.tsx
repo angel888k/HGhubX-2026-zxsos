@@ -352,9 +352,9 @@ export default function Feed({
     zoom, setZoom, holdSpeed, lockedRate, cue, unlockSpeed,
     scrub, barRef, barPct, onDown, onMove, onUp, onBarDown, onBarMove, onBarUp,
   } = useFeedTouchGestures({
-    boxRef, videoRef, pinchRef, playbackClock, isDesktop, active, controlsLocked, showHoldGuide, rate,
+    videoRef, pinchRef, playbackClock, isDesktop, active, controlsLocked, showHoldGuide, rate,
     rotated, fs, clean, setClean, idle, autoIdle: phase !== "visible", setIdle, arm, wake, swipeEp, kind, curId, epMap, setEpMap,
-    episodesLength: episodes.length, effectiveLength: effectiveVideoIds.length, go,
+    episodesLength: episodes.length, go,
     duration, playUrl, playKey, setPanel, setTagMenu, toast, episodeToast: showEpisodeToast,
   });
   const pauseEpisodeHintVisible = !isDesktop && fs && active && kind === "video" && paused && !err && !scrub && barPct === null && !controlsLocked && episodes.length > 1;
@@ -643,7 +643,7 @@ export default function Feed({
               <section key={vid} className={sectionClass} inert={!isActive || undefined} aria-hidden={!isActive || undefined}>
                 {isActive ? (
                   <div data-playback-surface="" data-mobile-hold-target={!isDesktop || undefined}
-                    className="absolute inset-0" style={{ touchAction: fs || swipeEp ? "none" : "pan-y" }}
+                    className="absolute inset-0" style={{ touchAction: !isDesktop || fs || swipeEp ? "none" : "pan-y" }}
                     onPointerDown={onDown} onPointerMove={onMove} onPointerUp={(e) => onUp(false, e)} onPointerCancel={(e) => onUp(true, e)} onLostPointerCapture={(e) => onUp(true, e)}>
                     {playUrl ? (
                       <>

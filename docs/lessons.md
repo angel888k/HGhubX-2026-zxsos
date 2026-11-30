@@ -82,6 +82,7 @@
 | 2026-11-30 | 全屏按钮不能提交待定滚动（#350、#337、#270） | iOS 报告点「全屏／横屏」跳剧；浏览器回归可用点击前尚未落定的滚动偏移复现 | #337 已移除旋转回调中的滚动反算，但手动入口还会在高度未变时提交 `scrollTop / clientHeight`，把过渡偏移识别成新条目 | 手动与自动全屏只保留当前已激活条目，作废待定切剧；回归同时保留 #270 的 Windows 窗口回退覆盖 | [`scripts/test-playback.mjs`](../scripts/test-playback.mjs)（`fullscreen-identity`） |
 | 2026-11-30 | 播放控件闲置规则不一致 | 原设置只控制移动全屏，非全屏或开启 OLED 防烧屏后控件淡化时机不同 | 桌面、移动全屏与 OLED 播放淡化各自计时 | 标准版 Feed 全屏与非全屏共用可调的先淡化、后隐藏流程；操作只唤醒控件，不打断视频 | [`src/features/feed/fsIdle.ts`](../src/features/feed/fsIdle.ts)（常驻回归待核实） |
 | 2026-11-30 | 已安装视频源检测不能沿用当前线路（#348） | 检测另一个已安装源可能显示的是当前线路的结果，缺少列表的响应也会被算作通过 | 单源测试复用了当前线路上下文，并把任意正常返回值判为成功 | 按被检测源的声明建立独立无凭据上下文，收到有效条目数组才记为通过；停止后不将未返回的结果写回列表 | [`src-tauri/src/source/commands.rs`](../src-tauri/src/source/commands.rs)、[`src/features/settings/useSourceChecks.ts`](../src/features/settings/useSourceChecks.ts)（常驻回归待核实） |
+| 2026-11-30 | 移动播放上滑锁倍速误切剧 | 临时倍速已显示，手指向上滑到锁定区时列表仍可能切到下一条视频 | 非全屏且关闭「上下划切集」时，浏览器仍可接管画面纵划；依赖播放列表挂载时机的滚动拦截可能缺席 | 移动画面从触摸开始统一处理手势；长按生效后的触摸只调速或锁定，普通纵划才可在松手时切集或切剧 | [`scripts/test-playback.mjs`](../scripts/test-playback.mjs)（`gesture` 场景真实触摸） |
 
 新回归的追加方式：
 
