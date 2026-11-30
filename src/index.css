@@ -395,6 +395,16 @@ input[type="range"].hg-range::-webkit-slider-thumb { -webkit-appearance: none; w
 .player-root .desktop-video-meta,
 .player-root .desktop-browse-inline,
 .player-root .desktop-context-header { transition: opacity .28s ease; }
+.player-root .desktop-controls { transition: right .3s cubic-bezier(.2,0,0,1), opacity .28s ease; }
+.mobile-idle-chrome, .mobile-clean-lock { transition: opacity .25s ease; }
+.player-root[data-idle-controls="faded"] :is(.desktop-controls:not(.is-hidden), .desktop-social, .desktop-video-meta, .desktop-context-header, .mobile-idle-chrome),
+.player-root[data-idle-controls="faded"]:not([data-clean="true"]) .mobile-clean-lock { opacity: var(--idle-controls-opacity); }
+.player-root[data-idle-controls="hidden"] .mobile-idle-chrome { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .player-root .mobile-idle-chrome, .player-root .mobile-clean-lock,
+  .player-root .desktop-controls, .player-root .desktop-social,
+  .player-root .desktop-video-meta, .player-root .desktop-context-header { transition: none !important; }
+}
 .player-root.is-idle .desktop-controls,
 .player-root.is-idle .desktop-social,
 .player-root.is-idle .desktop-video-meta,
@@ -685,20 +695,13 @@ html.theme-light .article-body blockquote { background: rgba(43, 40, 36, .045); 
   .mobile-hold-speed-chevrons > span { animation: none; }
 }
 
-/* OLED burn-in protection: HUD fade during active playback, subtle ±2px pixel shift on static chrome, and black curtain on paused/idle. */
+/* OLED burn-in protection: static chrome pixel shift and an idle scrim. */
 html[data-oled-guard="on"] .ios-mobile-nav .hg-glass,
 html[data-oled-guard="on"] .mobile-video-action-rail,
 html[data-oled-guard="on"] .desktop-social,
 html[data-oled-guard="on"] .win-sidebar {
   translate: var(--oled-shift-x, 0px) var(--oled-shift-y, 0px);
   transition: translate 1.2s ease, opacity .45s ease;
-}
-html[data-oled-hud-dim="true"] .mobile-video-action-rail,
-html[data-oled-hud-dim="true"] .mobile-feed-bottom-chrome,
-html[data-oled-hud-dim="true"] .feed-position-pill,
-html[data-oled-hud-dim="true"] .ios-mobile-nav[data-over-video="true"] {
-  opacity: .38;
-  transition: opacity .6s ease;
 }
 .oled-dim-curtain {
   position: fixed;

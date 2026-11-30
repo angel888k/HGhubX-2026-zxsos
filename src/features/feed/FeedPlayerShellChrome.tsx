@@ -204,8 +204,8 @@ export function FeedPlayerShellChrome({
       {/* 移动端全屏顶部/底部柔光渐变底衬（无 backdrop-filter，保证亮画面控件清晰且不闪烁） */}
       {!isDesktop && fs && !idle && (
         <>
-          <div className="mobile-fs-top-scrim" aria-hidden="true" />
-          <div className="mobile-fs-header"
+          <div className="mobile-idle-chrome mobile-fs-top-scrim" aria-hidden="true" />
+          <div className="mobile-idle-chrome mobile-fs-header"
             style={{
               top: fsTopBase,
               paddingLeft: fsSafeLeft,
@@ -220,20 +220,20 @@ export function FeedPlayerShellChrome({
               <span className="mobile-fs-ep-pill">{tr("第 {0}/{1} 集", curEp, episodes.length)}</span>
             )}
           </div>
-          <div className="mobile-fs-bottom-scrim" aria-hidden="true" />
+          <div className="mobile-idle-chrome mobile-fs-bottom-scrim" aria-hidden="true" />
         </>
       )}
 
       {/* 移动端全屏进度条（位于控制行上方，无重叠，闲置横拖画面可自动唤起） */}
       {!isDesktop && fs && (!idle || scrubbing) && (
         <div
-          className="absolute inset-x-0 z-30"
+          className={`absolute inset-x-0 z-30 ${scrubbing ? "" : "mobile-idle-chrome"}`}
           style={{
             bottom: idle ? fsBottomBase : `calc(${fsBottomBase} + 50px)`,
             paddingLeft: fsSafeLeft,
             paddingRight: fsSafeRight,
             height: 36,
-            transition: "bottom .2s cubic-bezier(.2,0,0,1)",
+            transition: "bottom .2s cubic-bezier(.2,0,0,1), opacity .25s ease",
           }}>
           <div ref={barRef} data-seek-bar data-scrubbing={scrubbing || undefined} className="relative h-full" style={{ touchAction: "none" }}
             onPointerDown={onBarDown} onPointerMove={onBarMove} onPointerUp={(e) => onBarUp(e, false)} onPointerCancel={(e) => onBarUp(e, true)}>
@@ -273,7 +273,7 @@ export function FeedPlayerShellChrome({
       {/* 移动端：沉浸全屏（安卓 WebView 不支持 Fullscreen API，改用应用内沉浸层） */}
       {!isDesktop && fs && !idle && (
         <>
-          <div className="mobile-fs-controls absolute inset-x-0 z-40 flex items-center"
+          <div className="mobile-idle-chrome mobile-fs-controls absolute inset-x-0 z-40 flex items-center"
             style={{
               bottom: fsBottomBase,
               paddingLeft: fsSafeLeft,
@@ -411,7 +411,7 @@ export function FeedMobileTopTools({
 }) {
   if (isDesktop || controlsLocked || !active || (fs && idle) || (!fs && clean)) return null;
   return (
-    <div className="feed-mobile-top-tools absolute z-40 flex items-center gap-2"
+    <div className="mobile-idle-chrome feed-mobile-top-tools absolute z-40 flex items-center gap-2"
       style={{
         top: rotated ? 12 : "calc(var(--sat, 0px) + 6px)",
         right: rotated ? "calc(var(--sab, 0px) + 12px)" : "calc(var(--sar, 0px) + 12px)",

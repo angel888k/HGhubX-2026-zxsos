@@ -158,6 +158,6 @@ export default function TvApp(){
         <button data-tv-focus="dl-go" disabled={deepBusy} onClick={()=>{setDeepBusy(true);setDeepErr("");void api.sourceImport(deepLink,true).then(()=>{window.dispatchEvent(new Event("hg:line-changed"));window.dispatchEvent(new Event("hg:source-changed"));clearDeepLink();}).catch(e=>setDeepErr(formatSourceImportError(e).message)).finally(()=>setDeepBusy(false));}}>{deepBusy?"导入中…":"导入"}</button>
       </div>
     </TvModal>}
-    <OledBurnInGuard enabled={playback.oledGuard} edition="tv" dimAfterMs={120_000} hudFadeAfterMs={0} />
+    <OledBurnInGuard enabled={playback.oledGuard} edition="tv" dimAfterMs={120_000} />
   </div>;
 }

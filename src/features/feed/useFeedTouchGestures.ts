@@ -26,6 +26,7 @@ type Args = {
   clean: boolean;
   setClean: (v: boolean) => void;
   idle: boolean;
+  autoIdle: boolean;
   setIdle: Dispatch<SetStateAction<boolean>>;
   arm: () => void;
   wake: () => void;
@@ -49,7 +50,7 @@ type Args = {
 
 export function useFeedTouchGestures({
   boxRef, videoRef, pinchRef, playbackClock, isDesktop, active, controlsLocked, showHoldGuide, holdSlowEnabled,
-  rotated, fs, clean, setClean, idle, setIdle, arm, wake, swipeEp, kind, curId, epMap, setEpMap,
+  rotated, fs, clean, setClean, idle, autoIdle, setIdle, arm, wake, swipeEp, kind, curId, epMap, setEpMap,
   episodesLength, effectiveLength, go, duration, playUrl, playKey, setPanel, setTagMenu, toast, episodeToast,
 }: Args) {
   const [holdSpeed, setHoldSpeed] = useState(0);
@@ -63,6 +64,7 @@ export function useFeedTouchGestures({
   const gesture = useRef<{
     x: number; y: number; startY: number; t: number; timer: number | null;
     mode: "idle" | "hold" | "scrub" | "pan"; base: number; width: number; playing: boolean;
+    revealOnly: boolean;
     zone: HoldZone; speed: HoldSpeed | null; rect: HoldRect; rotation: HoldRotation;
   } | null>(null);
   /* 单击 / 双击判定：单击净屏，双击暂停 */
@@ -112,6 +114,9 @@ export function useFeedTouchGestures({
       return;
     }
     if (gesture.current || e.button !== 0) return;
+    const revealOnly = autoIdle && !clean && !idle;
+    if (revealOnly) wake();
+    else arm();
     const width = point.width || 1;
     // 分区/引导共用播放器坐标：CSS 旋转横屏下「视频右上」不再是「屏幕右上」。
     const allowSlow = holdSlowEnabled;
@@ -121,6 +126,7 @@ export function useFeedTouchGestures({
       mode: "idle" as "idle" | "hold" | "scrub" | "pan",
       zone, speed: null as HoldSpeed | null, rect, rotation,
       playing: videoRef.current?.el()?.paused === false,
+      revealOnly,
       timer: window.setTimeout(() => {
         const cur = gesture.current;
         if (!cur || cur.mode !== "idle") return;
@@ -143,6 +149,7 @@ export function useFeedTouchGestures({
     const g = gesture.current;
     const point = getHoldPoint(e.clientX, e.clientY, g?.rect ?? e.currentTarget.getBoundingClientRect(), g?.rotation ?? (rotated ? 90 : 0));
     if (pointersRef.current.has(e.pointerId)) {
+      arm();
       pointersRef.current.set(e.pointerId, { x: point.x, y: point.y });
     }
     const p = pinchRef.current;
@@ -192,7 +199,7 @@ export function useFeedTouchGestures({
   };
 
   const onUp = (cancelled = false, e?: ReactPointerEvent<HTMLDivElement>) => {
-    if (e) pointersRef.current.delete(e.pointerId);
+    if (e && pointersRef.current.delete(e.pointerId)) arm();
     if (pointersRef.current.size < 2 && pinchRef.current) {
       pinchRef.current = null;
       // 松手后小于 1.05x 就归位，避免残留"歪着"的画面
@@ -259,6 +266,7 @@ export function useFeedTouchGestures({
       }
     }
     if (!cancelled && g.mode === "idle" && Date.now() - g.t < 260) {
+      if (g.revealOnly) return;
       // 首击立即反馈；第二击恢复首击前的界面，再切换播放。
       if (lastTapRef.current.timer) {
         window.clearTimeout(lastTapRef.current.timer);
