@@ -110,7 +110,8 @@ export function moveSpeedHold(hold: SpeedHold, point: HoldPoint): SpeedHold {
     ...tuning,
     laneX: steer ? point.x : hold.laneX,
     laneY: steer ? point.y : hold.laneY,
-    lowPoint,
+    // A new horizontal tuning stroke inside the zone must not count against the next straight upward stroke.
+    lowPoint: steer && inUpperZone ? { x: point.x, y: point.y } : lowPoint,
     approachingLock: false,
     armed: false,
   };

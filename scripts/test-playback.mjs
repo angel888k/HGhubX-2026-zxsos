@@ -336,17 +336,21 @@ async function gestureChecks(page) {
     touching = false;
     await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 1);
 
-    // 同一条手势流程换一处上方位置松手，这次固定当前倍速，然后点胶囊恢复。
-    await touch("touchStart", holdPoint);
+    // 从上方起手不自动锁，先横滑调速，再短距离上移，松手固定当前档位。
+    await touch("touchStart", upperLeft);
     touching = true;
     await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 2);
-    await touch("touchMove", upperLeft);
+    assert.equal(await target.getAttribute("data-armed"), "false", "Starting inside the upper zone must not arm a stationary hold");
+    const tuneInside = { ...upperLeft, x: upperLeft.x + 36 };
+    await touch("touchMove", tuneInside);
+    await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 2.5);
+    await touch("touchMove", { ...tuneInside, y: tuneInside.y - 16 });
     await page.locator('[data-speed-lock-target][data-armed="true"]').waitFor({ state: "visible", timeout: 3000 });
     await touch("touchEnd");
     touching = false;
     const badge = page.locator('[data-speed-lock-active]');
     await badge.waitFor({ state: "visible" });
-    assert.equal(await initialVideo.evaluate(el => el === document.querySelector("video") && el.playbackRate === 2), true,
+    assert.equal(await initialVideo.evaluate(el => el === document.querySelector("video") && el.playbackRate === 2.5), true,
       "Releasing in the upper zone must keep the current video at the held rate");
     await badge.click();
     await badge.waitFor({ state: "detached" });
@@ -418,7 +422,7 @@ async function gestureChecks(page) {
   const afterReturnPortrait = await activeVideoIds();
   assert.equal(afterReturnPortrait.some(id => id !== 992), false, `Returning to portrait must stay on video 992, got active ids ${JSON.stringify(afterReturnPortrait)}`);
 
-  return { singleTapMs, bottomOnlyScrub: true, temporaryHoldRestored: 1, upperLockRetained: 2, fastSwipeEpisodes: [2, 3], sameVideo: true, swipeToggleToastCards: 1, rotationKeptVideo: 992 };
+  return { singleTapMs, bottomOnlyScrub: true, temporaryHoldRestored: 1, upperLockRetained: 2.5, fastSwipeEpisodes: [2, 3], sameVideo: true, swipeToggleToastCards: 1, rotationKeptVideo: 992 };
 }
 
 async function fullscreenIdentityCheck(page) {
