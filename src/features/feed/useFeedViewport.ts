@@ -173,10 +173,10 @@ export function useFeedViewport({
 
   /* 滚动定位 */
   const onScroll = useCallback(() => {
-    if (fsRef.current || fullscreenRef.current || pinchRef.current) return;
+    if (!activeRef.current || fsRef.current || fullscreenRef.current || pinchRef.current) return;
     const el = boxRef.current;
-    if (!el) return;
-    const h = el.clientHeight || 1;
+    if (!el || el.clientHeight <= 0) return;
+    const h = el.clientHeight;
     if (performance.now() < suppressScrollUntilRef.current) {
       const top = idxRef.current * h;
       if (Math.abs(el.scrollTop - top) > 1) {
@@ -200,10 +200,21 @@ export function useFeedViewport({
       if (Math.abs(el.scrollTop - top) <= 1) return;
     }
     const i = Math.max(0, Math.min(effectiveVideoIds.length - 1, Math.round(el.scrollTop / h)));
+    const id = idsRef.current[i];
+    if (id === undefined) return;
     if (renderIndex !== i) setRenderIndex(i);
     if (onNearEnd && mode === "home" && i >= effectiveVideoIds.length - 3) onNearEnd();
     window.clearTimeout(swipeTimer.current);
-    swipeTimer.current = window.setTimeout(() => resolveSwipe(i), 150);
+    swipeTimer.current = window.setTimeout(() => {
+      // A layout transition can change the geometry before resize/scroll is delivered.
+      // A queued scroll may only commit against the same active, stable list.
+      if (!activeRef.current || fsRef.current || fullscreenRef.current || pinchRef.current
+        || performance.now() < suppressScrollUntilRef.current || boxRef.current !== el
+        || Math.abs(el.clientHeight - h) > 1
+        || Math.max(0, Math.min(idsRef.current.length - 1, Math.round(el.scrollTop / el.clientHeight))) !== i
+        || idsRef.current[i] !== id) return;
+      resolveSwipe(i);
+    }, 150);
   }, [boxRef, pinchRef, effectiveVideoIds.length, onNearEnd, resolveSwipe, suppressScroll, mode, renderIndex]);
 
   const go = useCallback((delta: number) => {
@@ -322,9 +333,10 @@ export function useFeedViewport({
 
   useEffect(() => onFullscreenChange(() => {
     const on = !!getFullscreenElement();
+    suppressScroll();
     setNativeFs(on);
     if (on && fallbackFsRef.current) closeFallbackFs();
-  }), [closeFallbackFs]);
+  }), [closeFallbackFs, suppressScroll]);
 
   useLayoutEffect(() => {
     if (!active || !isDesktop) closeFallbackFs();
@@ -347,6 +359,7 @@ export function useFeedViewport({
   const toggleFull = useCallback(() => {
     const el = playerRootRef.current ?? boxRef.current?.parentElement;
     if (!el) return;
+    suppressScroll(500);
     if (getFullscreenElement() || fallbackFsRef.current) {
       fsTokenRef.current++;
       closeFallbackFs();
@@ -354,9 +367,7 @@ export function useFeedViewport({
       keepAlive();
       return;
     }
-    /* 进入全屏前固定当前条目并清掉待定的滚动切换，和移动端 enterFs 一致：
-       全屏会改变容器高度，残留的 scrollTop/防抖会把画面切到别的剧（#180-3）。 */
-    window.clearTimeout(swipeTimer.current);
+    /* 固定已经生效的当前条目，不让待定滚动影响窗口全屏切换。 */
     const box = boxRef.current;
     if (box) {
       const top = idxRef.current * (box.clientHeight || 1);
@@ -385,7 +396,7 @@ export function useFeedViewport({
       setFallbackFs(true);
       setTauriWindowFullscreen(true);
     })();
-  }, [playerRootRef, boxRef, closeFallbackFs, keepAlive, wake, isDesktop]);
+  }, [playerRootRef, boxRef, closeFallbackFs, keepAlive, wake, isDesktop, suppressScroll]);
 
   const requestLandscapeOrientation = useCallback(() => {
     if (isDesktop || viewportRef.current.isLand) return;
@@ -397,17 +408,8 @@ export function useFeedViewport({
   }, [isDesktop]);
 
   const enterFs = useCallback((landscape: boolean) => {
-    /* 先在高度未变的前提下提交仍在 150ms 防抖内的有效滚动，再立刻锁死 fsRef 与滚动抑制窗口，
-       避免进入全屏归零 scrollTop 或随后系统横屏旋转把 index 误改回 0（#337）。 */
-    const el = boxRef.current;
-    if (el && !isDesktop && !fsRef.current) {
-      const h = el.clientHeight || 1;
-      const heightStable = lastBoxHeightRef.current <= 0 || Math.abs(h - lastBoxHeightRef.current) <= 1;
-      if (heightStable && performance.now() >= suppressScrollUntilRef.current) {
-        const i = Math.max(0, Math.min(effectiveVideoIds.length - 1, Math.round(el.scrollTop / h)));
-        if (i !== idxRef.current) resolveSwipe(i);
-      }
-    }
+    /* 全屏按钮属于当前已激活条目。即使高度未变，系统回弹或待定吸附的
+       scrollTop 也不代表已切剧；取消待定滚动，保留当前条目（#350、#337）。 */
     fsRef.current = true;
     suppressScroll(500);
     setClean(false);
@@ -415,7 +417,7 @@ export function useFeedViewport({
     wake();
     keepAlive();
     if (!isDesktop && landscape) requestLandscapeOrientation();
-  }, [boxRef, isDesktop, keepAlive, resolveSwipe, suppressScroll, effectiveVideoIds.length, setClean, setFs, wake, requestLandscapeOrientation]);
+  }, [isDesktop, keepAlive, suppressScroll, setClean, setFs, wake, requestLandscapeOrientation]);
 
   const exitFs = useCallback(() => {
     fsRef.current = false;
@@ -524,6 +526,7 @@ export function useFeedViewport({
     return () => {
       mountedRef.current = false;
       closeFallbackFs();
+      window.clearTimeout(swipeTimer.current);
       for (const t of keepAliveTimers.current) window.clearTimeout(t);
       keepAliveTimers.current = [];
     };
