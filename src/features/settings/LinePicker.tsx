@@ -189,7 +189,7 @@ export default function LinePicker({ open, onClose }: { open: boolean; onClose: 
           <div className="text-[15px] font-bold text-on leading-tight">{tr("线路")}</div>
           <div className="text-[12px] text-mut mt-0.5 truncate">{tr("当前：{0}", state ? (hostOf(state.base) || tr("未设置")) : tr("读取中…"))}</div>
         </div>
-        <Button onClick={close} disabled={!!switching} aria-label={tr("关闭")} className="min-w-12 min-h-12 rounded-full bg-s3/80 flex items-center justify-center text-mut pressable"><IClose size={16} /></Button>
+        <Button onClick={close} disabled={!!switching} aria-label={tr("关闭")} className="ios-icon-button"><IClose size={18} /></Button>
       </div>
 
       <div className="flex-1 scroll-y px-3 pb-4">

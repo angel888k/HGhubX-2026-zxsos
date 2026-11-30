@@ -116,7 +116,7 @@ export default function ProxySettings() {
     <div className="shrink-0 flex items-center gap-3 px-4 pt-3 pb-2">
       <span className="ios-setting-icon" aria-hidden="true"><ILink size={16} /></span>
       <h2 className="flex-1 text-[16px] font-bold text-on">{tr("代理访问")}</h2>
-      <Button aria-label={tr("关闭代理设置")} disabled={!!busy} onClick={close} className="min-h-12 min-w-12 flex items-center justify-center"><IClose size={18} /></Button>
+      <Button aria-label={tr("关闭代理设置")} disabled={!!busy} onClick={close} className="ios-icon-button"><IClose size={18} /></Button>
     </div>
     <form className="scroll-y px-4 pb-5 space-y-4" onSubmit={(event) => { event.preventDefault(); void run("save"); }}>
       <p className="text-[13px] text-mut leading-relaxed">{tr("只应用于 HGhubX。测试当前草稿的连通性后，可保存为应用的网络设置。")}</p>
