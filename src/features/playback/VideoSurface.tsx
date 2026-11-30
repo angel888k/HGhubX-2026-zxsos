@@ -27,8 +27,6 @@ export type VideoHandle = {
   play: (source?: string, automatic?: boolean) => void;
   retry: () => void;
   pause: () => void;
-  beginSeekPreview: () => boolean;
-  endSeekPreview: () => void;
   toggle: () => void;
   seek: (t: number, source?: string) => void;
   trace: (event: string, data?: Record<string, unknown>) => void;
@@ -189,8 +187,6 @@ const VideoSurface = forwardRef<VideoHandle, Props>(function VideoSurface(
     play: (source = "handle", automatic = false) => activity.play(source, automatic),
     retry: () => { if (activity.isActive()) proxyRecovery.retry("manual", true); },
     pause: () => activity.pause(),
-    beginSeekPreview: () => activity.beginSeekPreview(),
-    endSeekPreview: () => activity.endSeekPreview(),
     toggle: () => {
       const v = videoRef.current;
       if (!v) return;

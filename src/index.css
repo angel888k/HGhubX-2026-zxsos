@@ -598,6 +598,7 @@ html.theme-light .article-body blockquote { background: rgba(43, 40, 36, .045); 
 .mobile-gesture-cue[data-side="left"] { left:6%; }
 .mobile-gesture-cue[data-side="right"] { right:6%; }
 .mobile-gesture-cue[data-side="center"] { left:50%; transform:translateX(-50%); }
+.mobile-gesture-cue.mobile-speed-tuning { min-width:88px; transform:translate(-50%,-50%); white-space:nowrap; }
 .mobile-speed-lock-target {
   transform:translate(-50%,-50%); border-style:dashed; pointer-events:none;
   transition:background-color .16s ease,border-color .16s ease; box-sizing:border-box;

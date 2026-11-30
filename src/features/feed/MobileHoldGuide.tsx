@@ -22,7 +22,6 @@ export default function MobileHoldGuide({ open, onClose, bottomInset }: {
         <div className="mobile-hold-guide-zone">
           <IChevR size={24} className="rotate-180" aria-hidden="true" />
           <strong>{tr("双击后退 {0} 秒", TAP_JUMP_SECS)}</strong>
-          <span>{tr("长按回退")}</span>
         </div>
         <div className="mobile-hold-guide-zone">
           <IPauseF size={23} aria-hidden="true" />
@@ -31,8 +30,8 @@ export default function MobileHoldGuide({ open, onClose, bottomInset }: {
         <div className="mobile-hold-guide-zone">
           <IChevR size={24} aria-hidden="true" />
           <strong>{tr("双击前进 {0} 秒", TAP_JUMP_SECS)}</strong>
-          <span>{tr("长按加速，上滑锁定")}</span>
         </div>
+        <p className="mobile-hold-guide-speed">{tr("长按加速，左右滑调速，上滑锁定")}</p>
       </div>
       <div className="mobile-hold-guide-footer">
         <Button className="mobile-hold-guide-done" onClick={onClose} data-autofocus>{tr("知道了")}</Button>

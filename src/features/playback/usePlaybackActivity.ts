@@ -11,19 +11,17 @@ export function usePlaybackActivity(
   const latest = useRef({ active: effectiveActive, propActive: active, trace });
   latest.current = { active: effectiveActive, propActive: active, trace };
   const wanted = useRef(autoPlay);
-  const seekPreviewPaused = useRef(false);
   const mounted = useRef(true);
   const previous = useRef(effectiveActive);
   const suspendedByHidden = useRef(false);
   useLayoutEffect(() => { wanted.current = autoPlay; }, [src, autoPlay]);
-  useLayoutEffect(() => { seekPreviewPaused.current = false; }, [src]);
 
   const inPip = (v: HTMLVideoElement | null) => typeof document !== "undefined" && !!v && document.pictureInPictureElement === v;
 
   const suspend = useCallback((source?: string, syncWantedFromElement = true) => {
     const v = videoRef.current;
     if (!v || inPip(v)) return false;
-    if (syncWantedFromElement && !seekPreviewPaused.current && v.readyState >= 2) wanted.current = !v.paused;
+    if (syncWantedFromElement && v.readyState >= 2) wanted.current = !v.paused;
     v.pause();
     const hls = hlsRef.current;
     // Let an in-flight manifest finish, but stop fragment loading for hidden pages.
@@ -35,7 +33,6 @@ export function usePlaybackActivity(
   const play = useCallback((source: string, automatic = false) => {
     const v = videoRef.current;
     if (!v) return;
-    if (seekPreviewPaused.current) return;
     if (!mounted.current || (!latest.current.active && !inPip(v)) || (automatic && !wanted.current)) {
       latest.current.trace("play.blocked", { source, inactive: !latest.current.active, play_wanted: wanted.current });
       return;
@@ -69,22 +66,6 @@ export function usePlaybackActivity(
     latest.current.trace("pause.request", { source });
     videoRef.current?.pause();
   }, [videoRef]);
-
-  const beginSeekPreview = useCallback(() => {
-    const v = videoRef.current;
-    if (!v || !mounted.current || !latest.current.active || seekPreviewPaused.current) return false;
-    if (v.readyState >= 2) wanted.current = !v.paused;
-    seekPreviewPaused.current = true;
-    // Keep the existing play intent across a temporary preview or a background transition.
-    v.pause();
-    return true;
-  }, [videoRef]);
-
-  const endSeekPreview = useCallback(() => {
-    if (!seekPreviewPaused.current) return;
-    seekPreviewPaused.current = false;
-    if (latest.current.active && wanted.current) play("gesture_rewind", true);
-  }, [play]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -144,8 +125,7 @@ export function usePlaybackActivity(
     const v = videoRef.current;
     if (!v) return;
     const guard = () => {
-      if ((latest.current.active || inPip(v)) && !seekPreviewPaused.current) return;
-      if (seekPreviewPaused.current) { v.pause(); return; }
+      if (latest.current.active || inPip(v)) return;
       latest.current.trace("play.blocked", { source: "media_event", inactive: true });
       v.pause();
       if (hlsRef.current?.levels.length) hlsRef.current.stopLoad();
@@ -173,8 +153,6 @@ export function usePlaybackActivity(
     active: effectiveActive,
     play,
     pause,
-    beginSeekPreview,
-    endSeekPreview,
     setPlayWanted: (on: boolean) => { wanted.current = on; },
     isActive: () => mounted.current && (latest.current.active || inPip(videoRef.current)),
     isPlayWanted: () => wanted.current,

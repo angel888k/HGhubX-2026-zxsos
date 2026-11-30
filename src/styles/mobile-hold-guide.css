@@ -16,6 +16,7 @@
 .mobile-hold-guide-regions {
   display:grid; align-items:stretch; min-height:0;
   grid-template-columns:var(--gesture-guide-side) minmax(0,1fr) var(--gesture-guide-side);
+  grid-template-rows:minmax(0,1fr) auto;
 }
 .mobile-hold-guide-zone {
   display:flex; flex-direction:column; justify-content:center; align-items:center;
@@ -23,7 +24,11 @@
 }
 .mobile-hold-guide-zone + .mobile-hold-guide-zone { border-left:1px dashed rgb(255 255 255 / .24); }
 .mobile-hold-guide-zone>strong { font-size:clamp(12px,3.3vmin,17px); font-weight:650; }
-.mobile-hold-guide-zone>span { font-size:clamp(11px,2.9vmin,15px); color:rgb(255 255 255 / .82); }
+.mobile-hold-guide-speed {
+  grid-column:1/-1; justify-self:center; margin:0 14px; padding:10px 8px 2px;
+  border-top:1px solid rgb(255 255 255 / .24); font-size:clamp(12px,3vmin,15px);
+  line-height:1.35; color:rgb(255 255 255 / .9);
+}
 .mobile-hold-guide-footer { margin-top:8px; padding:0 16px; }
 .mobile-hold-guide .mobile-hold-guide-done.ios-button {
   width:min(100%,240px); min-height:44px; padding:10px 22px; border-radius:999px;

@@ -1,24 +1,27 @@
-import { fmtTime } from "../../shared/api/api";
 import { tr } from "../../shared/i18n";
 import { IChevronUp, IChevR, ILockF } from "../../shared/ui/icons";
 import { Button } from "../../shared/ui/ios/controls";
-import type { MobileGestureCue } from "./mobileHold";
+import { HOLD_SPEED_STEPS, type MobileGestureCue } from "./mobileHold";
 
 export default function MobileGestureFeedback({ cue, lockedRate, onUnlock }: {
   cue: MobileGestureCue | null;
   lockedRate: number;
   onUnlock: () => void;
 }) {
-  const side = cue?.kind === "jump" ? cue.zone : cue?.kind === "rewind" ? "left" : "center";
-  const label = cue?.kind === "jump"
-    ? (cue.seconds > 0
-      ? (cue.zone === "left" ? tr("后退 {0} 秒", cue.seconds) : tr("前进 {0} 秒", cue.seconds))
-      : (cue.zone === "left" ? tr("已到开头") : tr("已到末尾")))
-    : cue?.kind === "rewind" ? tr("回退预览") : cue?.kind === "fast" ? tr("临时 {0} 倍速", cue.rate) : "";
+  const jumpLabel = cue?.kind === "jump" && (cue.seconds > 0
+    ? (cue.zone === "left" ? tr("后退 {0} 秒", cue.seconds) : tr("前进 {0} 秒", cue.seconds))
+    : (cue.zone === "left" ? tr("已到开头") : tr("已到末尾")));
   return <>
-    {cue && <div className="mobile-gesture-cue" data-side={side} role="status" aria-label={label}>
-      {side !== "center" && <IChevR size={16} className={side === "left" ? "rotate-180" : ""} />}
-      {cue.kind === "rewind" ? <span aria-hidden="true">{label} {fmtTime(cue.target)}</span> : <span>{label}</span>}
+    {cue?.kind === "jump" && <div className="mobile-gesture-cue" data-side={cue.zone} role="status">
+      <IChevR size={16} className={cue.zone === "left" ? "rotate-180" : ""} />
+      <span>{jumpLabel}</span>
+    </div>}
+    {cue?.kind === "fast" && <div className="mobile-gesture-cue mobile-speed-tuning" data-side="center"
+      style={cue.lock ? { left: cue.lock.x, top: cue.lock.y + 48 } : undefined}
+      role="status" aria-label={tr("临时 {0} 倍速", cue.rate)}>
+      <IChevR size={15} className={`rotate-180 ${cue.armed || cue.rate <= HOLD_SPEED_STEPS[0] ? "opacity-30" : ""}`} />
+      <span>{cue.rate}×</span>
+      <IChevR size={15} className={cue.armed || cue.rate >= HOLD_SPEED_STEPS[HOLD_SPEED_STEPS.length - 1] ? "opacity-30" : ""} />
     </div>}
     {cue?.kind === "fast" && cue.lock && <div data-speed-lock-target data-armed={cue.armed}
       className="mobile-speed-lock-target"

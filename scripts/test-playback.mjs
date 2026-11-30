@@ -281,23 +281,24 @@ async function gestureChecks(page) {
     surface.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 92, pointerType: 'touch', button: 0, clientX: bounds.x + 220, clientY: bounds.y + 220 }));
   });
   await page.waitForFunction(() => !document.querySelector('[data-seek-bar]')?.dataset.scrubbing);
-  // 右侧临时加速可见锁定目标，原地松手不应锁定或保留倍速。
+  // 从原回退区发起临时加速，横滑调高后在锁定区之外松手，恢复原倍速。
   await centerPlay.click();
   await page.waitForFunction(() => !document.querySelector("video").paused);
   const holdBox = await page.locator('[data-mobile-hold-target]').first().boundingBox();
   assert(holdBox, 'Gesture surface must expose a hold target');
-  const holdPoint = { x: holdBox.x + holdBox.width * .80, y: holdBox.y + holdBox.height * .48 };
-  await page.evaluate(({ x, y }) => {
+  const holdPoint = { x: holdBox.x + holdBox.width * .25, y: holdBox.y + holdBox.height * .48 };
+  const slidePoint = { ...holdPoint, x: holdPoint.x + 56 };
+  const holdEvent = (type, { x, y }) => page.evaluate(({ type, x, y }) => {
     const surface = document.querySelector('[data-mobile-hold-target]');
-    surface.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 94, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y }));
-  }, holdPoint);
-  await page.waitForFunction(() => document.querySelector('video')?.playbackRate > 1.5);
+    surface.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 94, pointerType: 'touch', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }));
+  }, { type, x, y });
+  await holdEvent('pointerdown', holdPoint);
+  await page.waitForFunction(() => document.querySelector('video')?.playbackRate === 2);
   assert.equal(await page.locator('[data-speed-lock-target][data-armed="false"]').count(), 1,
     'Holding at the original point offers a lock target without arming it');
-  await page.evaluate(({ x, y }) => {
-    const surface = document.querySelector('[data-mobile-hold-target]');
-    surface.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 94, pointerType: 'touch', isPrimary: true, button: 0, buttons: 0, clientX: x, clientY: y }));
-  }, holdPoint);
+  await holdEvent('pointermove', slidePoint);
+  await page.waitForFunction(() => document.querySelector('video')?.playbackRate === 2.5);
+  await holdEvent('pointerup', slidePoint);
   await page.waitForFunction(() => document.querySelector('video')?.playbackRate === 1);
   // 2.2.0 反馈回归：切集过渡期（下一集地址未解析）手势 overlay 必须常驻。
   // 修复前第二划落在卸载后的封面/滚动列表上被丢弃或切到别的视频；修复后集数连加且视频不变。
