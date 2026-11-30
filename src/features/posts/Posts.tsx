@@ -21,6 +21,12 @@ import { formatPostTime, postCommentCount, postHot } from "./postData";
 import { tr } from "../../shared/i18n";
 
 /* ================= 帖子列表 ================= */
+function showPostCategory(category: PostCategory) {
+  if (!category?.route || typeof category.name !== "string" || !category.name.trim() || category.route === "all") return false;
+  const name = category.name.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+  return name !== "全部" && name !== "ai原创" && name !== "ai原創";
+}
+
 export function PostsPage({ onBack, wide }: { onBack: () => void; wide: boolean }) {
   const { push, lineEpoch, capabilities } = useStore();
   const { preferences, blockReason } = useContentPreferences();
@@ -36,9 +42,7 @@ export function PostsPage({ onBack, wide }: { onBack: () => void; wide: boolean 
     api.postCategories()
       .then((res) => {
         if (!alive) return;
-        const next = Array.isArray(res?.items)
-          ? res.items.filter((c) => c?.route && c?.name && c.route !== "all" && c.name !== "全部")
-          : [];
+        const next = Array.isArray(res?.items) ? res.items.filter(showPostCategory) : [];
         setCategories(next);
         /* Only real feed tabs are exposed; default to the first source category. */
         setSelectedRoute(next[0]?.route ?? "");
@@ -53,7 +57,7 @@ export function PostsPage({ onBack, wide }: { onBack: () => void; wide: boolean 
     return () => { alive = false; };
   }, [lineEpoch]);
   const categoriesReady = categories.length > 0 && selectedRoute !== "";
-  const { items, page, pages, loading, err, autoLoadPaused, loadMore, scroller: scrollRef, sentinel } = usePaginatedList<Post>({
+  const { items, loading, err, autoLoadPaused, loadMore, scroller: scrollRef, sentinel } = usePaginatedList<Post>({
     enabled: categoriesReady,
     filtering,
     isVisible: (item) => !blockReason(item.tags),
@@ -83,7 +87,6 @@ export function PostsPage({ onBack, wide }: { onBack: () => void; wide: boolean 
           <span className="w-9 h-9 rounded-[12px] bg-pc text-on-pc flex items-center justify-center shrink-0"><IFlame size={18} strokeWidth={1.9} /></span>
           <div className="flex-1 min-w-0">
             <h1 className="text-[17px] font-bold text-on leading-tight">{tr("图文帖子")}</h1>
-            <div role="status" className="text-[12px] text-mut leading-tight mt-0.5">{categoriesLoading || (loading && !items.length) ? tr("加载中…") : tr("已加载 {0} 篇 · {1}/{2} 页", items.length, Math.max(page, 1), Math.max(pages, 1))}</div>
           </div>
           {capabilities.search && (
             <Button onClick={() => setSearching(true)} aria-label={tr("搜索帖子")} className="ios-nav-btn"><ISearch size={18} /></Button>

@@ -247,7 +247,6 @@ const en: Record<string, string> = {
   "已删除 {0} 条观看历史": "Deleted {0} watch history items",
   "已加入喜欢": "Added to Likes",
   "已加载 {0} / {1} 部": "Loaded {0} / {1} titles",
-  "已加载 {0} 篇 · {1}/{2} 页": "Loaded {0} posts · Page {1}/{2}",
   "已加载 {0} 部 · {1}/{2} 页": "Loaded {0} titles · Page {1}/{2}",
   "已加载 {0}{1} 部": "Loaded {0}{1} titles",
   "已加载全部 {0} 部": "All {0} titles loaded",
