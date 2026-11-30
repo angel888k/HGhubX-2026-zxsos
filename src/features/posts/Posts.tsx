@@ -57,7 +57,7 @@ export function PostsPage({ onBack, wide }: { onBack: () => void; wide: boolean 
     return () => { alive = false; };
   }, [lineEpoch]);
   const categoriesReady = categories.length > 0 && selectedRoute !== "";
-  const { items, loading, err, autoLoadPaused, loadMore, scroller: scrollRef, sentinel } = usePaginatedList<Post>({
+  const { items, page, pages, loading, err, autoLoadPaused, loadMore, scroller: scrollRef, sentinel } = usePaginatedList<Post>({
     enabled: categoriesReady,
     filtering,
     isVisible: (item) => !blockReason(item.tags),
