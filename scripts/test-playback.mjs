@@ -312,6 +312,7 @@ async function gestureChecks(page) {
     type,
     touchPoints: point ? [{ x: Math.round(point.x), y: Math.round(point.y), id: 0 }] : [],
   });
+  const lockedHudTop = {};
   let touching = false;
   try {
     await touch("touchStart", holdPoint);
@@ -352,6 +353,50 @@ async function gestureChecks(page) {
     await badge.waitFor({ state: "visible" });
     assert.equal(await initialVideo.evaluate(el => el === document.querySelector("video") && el.playbackRate === 2.5), true,
       "Releasing in the upper zone must keep the current video at the held rate");
+    const checkLockedHud = async (layout, rotated = false) => {
+      await badge.waitFor({ state: "visible" });
+      const geometry = await badge.evaluate((element, rotated) => {
+        const player = element.closest(".player-root");
+        const root = player.getBoundingClientRect();
+        const rect = element.getBoundingClientRect();
+        const header = player.querySelector(".mobile-fs-header")?.getBoundingClientRect();
+        const color = getComputedStyle(element).backgroundColor;
+        return {
+          alpha: Number(color.match(/^rgba\([^)]*,\s*([0-9.]+)\)$/)?.[1] ?? 1),
+          top: rotated ? root.right - rect.right : rect.top - root.top,
+          centerOffset: rotated ? rect.top + rect.height / 2 - (root.top + root.height / 2)
+            : rect.left + rect.width / 2 - (root.left + root.width / 2),
+          headerBottom: header ? (rotated ? root.right - header.left : header.bottom - root.top) : null,
+        };
+      }, rotated);
+      assert.ok(geometry.top >= 40 && geometry.top <= 130,
+        `Locked rate must be near the visual top in ${layout}; got ${geometry.top}px`);
+      assert.ok(Math.abs(geometry.centerOffset) <= 16,
+        `Locked rate must be visually centered in ${layout}; offset ${geometry.centerOffset}px`);
+      assert.ok(geometry.alpha <= .55, `The lock capsule must leave the video visible in ${layout}; alpha ${geometry.alpha}`);
+      if (layout !== "portrait") {
+        assert.ok(geometry.headerBottom !== null && geometry.top >= geometry.headerBottom + 2,
+          `Locked rate must clear the fullscreen header in ${layout}; header bottom=${geometry.headerBottom}px`);
+      }
+      lockedHudTop[layout] = Math.round(geometry.top);
+    };
+    await checkLockedHud("portrait");
+    // Use asymmetric insets during rotation, as with a display cutout.
+    await page.locator(".player-root").evaluate(root => {
+      root.style.setProperty("--sat", "28px");
+      root.style.setProperty("--sab", "12px");
+      root.style.setProperty("--sal", "10px");
+      root.style.setProperty("--sar", "18px");
+    });
+    await page.getByRole("button", { name: "全屏", exact: true }).click();
+    await page.locator(".player-root.fs-landscape").waitFor();
+    await checkLockedHud("rotated landscape", true);
+    await page.setViewportSize({ width: viewport.height, height: viewport.width });
+    await page.locator(".player-root.fs-immersive").waitFor();
+    await checkLockedHud("native landscape");
+    await page.getByRole("button", { name: "退出全屏", exact: true }).click();
+    await page.setViewportSize(viewport);
+    await page.locator(".player-root:not(.fs-landscape):not(.fs-immersive)").waitFor();
     await badge.click();
     await badge.waitFor({ state: "detached" });
     await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 1);
@@ -422,7 +467,7 @@ async function gestureChecks(page) {
   const afterReturnPortrait = await activeVideoIds();
   assert.equal(afterReturnPortrait.some(id => id !== 992), false, `Returning to portrait must stay on video 992, got active ids ${JSON.stringify(afterReturnPortrait)}`);
 
-  return { singleTapMs, bottomOnlyScrub: true, temporaryHoldRestored: 1, upperLockRetained: 2.5, fastSwipeEpisodes: [2, 3], sameVideo: true, swipeToggleToastCards: 1, rotationKeptVideo: 992 };
+  return { singleTapMs, bottomOnlyScrub: true, temporaryHoldRestored: 1, upperLockRetained: 2.5, lockedHudTop, fastSwipeEpisodes: [2, 3], sameVideo: true, swipeToggleToastCards: 1, rotationKeptVideo: 992 };
 }
 
 async function fullscreenIdentityCheck(page) {
