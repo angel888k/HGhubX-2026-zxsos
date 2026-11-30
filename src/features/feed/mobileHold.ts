@@ -2,8 +2,10 @@ export const HOLD_DELAY_MS = 280;
 export const DOUBLE_TAP_MS = 230;
 export const TAP_JUMP_SECS = 10;
 export const HOLD_SPEED_STEPS = [1.5, 2, 2.5, 3] as const;
-const HOLD_SPEED_NOTCH_PX = 40;
-const HOLD_SPEED_LANE_PX = 30;
+const HOLD_SPEED_NOTCH_PX = 28;
+const SPEED_REVERSAL_SLOP_PX = 6;
+const LOCK_APPROACH_PX = 22;
+const LOCK_RETREAT_PX = 14;
 const LOCK_UP_PX = 32;
 export const SIDE_ZONE_FRACTION = 0.30;
 export type GestureZone = "left" | "center" | "right";
@@ -11,7 +13,17 @@ export type SpeedLockTarget = { x: number; y: number; width: number; height: num
 export type MobileGestureCue =
   | { kind: "jump"; zone: "left" | "right"; seconds: number }
   | { kind: "fast"; rate: number; lock: SpeedLockTarget | null; armed: boolean };
-export type SpeedHold = { step: number; anchorX: number; laneX: number; lock: SpeedLockTarget | null; armed: boolean };
+export type SpeedHold = {
+  step: number;
+  anchorX: number;
+  extremeX: number;
+  direction: -1 | 0 | 1;
+  laneX: number;
+  laneY: number;
+  lock: SpeedLockTarget | null;
+  approachingLock: boolean;
+  armed: boolean;
+};
 
 export type HoldRotation = 0 | 90;
 export type HoldRect = { left: number; top: number; width: number; height: number };
@@ -45,13 +57,13 @@ function getSpeedLockTarget(x: number, y: number, width: number, height: number)
   const inset = size / 2 + 10;
   return {
     x: Math.max(inset, Math.min(width - inset, x)),
-    y: Math.max(minY, y - Math.min(112, Math.max(64, height * .17))),
+    y: Math.max(minY, y - Math.min(82, Math.max(56, height * .13))),
     width: size,
     height: halfHeight * 2,
   };
 }
 
-export function hitSpeedLock(target: SpeedLockTarget | null, x: number, y: number, startY: number) {
+function hitSpeedLock(target: SpeedLockTarget | null, x: number, y: number, startY: number) {
   return !!target && startY - y >= LOCK_UP_PX
     && Math.abs(target.x - x) <= target.width / 2 && Math.abs(target.y - y) <= target.height / 2;
 }
@@ -60,30 +72,59 @@ export function startSpeedHold(point: HoldPoint, baseRate: number): SpeedHold {
   return {
     step: baseRate >= 2 ? 2 : 1,
     anchorX: point.x,
+    extremeX: point.x,
+    direction: 0,
     laneX: point.x,
+    laneY: point.y,
     lock: getSpeedLockTarget(point.x, point.y, point.width, point.height),
+    approachingLock: false,
     armed: false,
   };
 }
 
-export function moveSpeedHold(hold: SpeedHold, point: HoldPoint, startY: number): SpeedHold {
-  const armed = hitSpeedLock(hold.lock, point.x, point.y, startY);
-  // An upward approach must not change the rate or move the target away from the finger.
-  const vertical = Math.abs(point.y - startY);
-  if (armed || vertical > HOLD_SPEED_LANE_PX) {
-    return armed === hold.armed ? hold : { ...hold, armed };
+function trackSpeedDetent(hold: SpeedHold, x: number) {
+  let { anchorX, extremeX, direction } = hold;
+  const fromExtreme = x - extremeX;
+  // Small jitter keeps the current direction; a real turn counts from the peak, not the old detent.
+  if (Math.abs(fromExtreme) >= SPEED_REVERSAL_SLOP_PX && Math.sign(fromExtreme) !== direction) {
+    anchorX = extremeX;
+    direction = fromExtreme > 0 ? 1 : -1;
   }
-  const dx = point.x - hold.anchorX;
-  const notches = Math.abs(dx) > vertical ? Math.trunc(dx / HOLD_SPEED_NOTCH_PX) : 0;
-  const step = Math.max(0, Math.min(HOLD_SPEED_STEPS.length - 1, hold.step + notches));
-  // Consume overshoot at either extreme so reversing direction responds one notch later.
-  const anchorX = notches && step !== hold.step + notches
-    ? point.x
-    : hold.anchorX + (step - hold.step) * HOLD_SPEED_NOTCH_PX;
-  const laneDx = Math.abs(point.x - hold.laneX);
-  const shiftLane = laneDx >= 12 && laneDx > vertical;
-  const laneX = shiftLane ? point.x : hold.laneX;
-  const lock = shiftLane ? getSpeedLockTarget(laneX, startY, point.width, point.height) : hold.lock;
-  if (step === hold.step && anchorX === hold.anchorX && !shiftLane && !hold.armed) return hold;
-  return { step, anchorX, laneX, lock, armed: false };
+  if ((x - extremeX) * direction > 0) extremeX = x;
+  const notches = Math.trunc((x - anchorX) / HOLD_SPEED_NOTCH_PX);
+  const maxStep = HOLD_SPEED_STEPS.length - 1;
+  const step = Math.max(0, Math.min(maxStep, hold.step + notches));
+  const atEnd = direction === 1 && step === maxStep || direction === -1 && step === 0;
+  return { step, anchorX: atEnd ? extremeX : anchorX + (step - hold.step) * HOLD_SPEED_NOTCH_PX, extremeX, direction };
+}
+
+export function moveSpeedHold(hold: SpeedHold, point: HoldPoint): SpeedHold {
+  const dx = point.x - hold.laneX;
+  const rise = hold.laneY - point.y;
+  const lock = hold.lock;
+  const insideLock = hitSpeedLock(lock, point.x, point.y, hold.laneY);
+  const approachingLock = !!lock && (hold.approachingLock
+    ? rise >= LOCK_RETREAT_PX && Math.abs(point.x - lock.x) <= lock.width / 2 + 28
+    : rise >= LOCK_APPROACH_PX && (rise >= Math.abs(dx) * 1.2 || insideLock));
+  if (approachingLock) {
+    // Once an upward approach has won, leave both the target and rate still until the user retreats.
+    return hold.approachingLock && insideLock === hold.armed
+      ? hold : { ...hold, approachingLock: true, armed: insideLock };
+  }
+
+  // Thumb arcs can tune at a different height. After leaving the lock approach, start a fresh horizontal move.
+  const tuning = hold.approachingLock
+    ? { step: hold.step, anchorX: point.x, extremeX: point.x, direction: 0 as const }
+    : trackSpeedDetent(hold, point.x);
+  const steer = hold.approachingLock || (Math.abs(dx) >= 12 && (rise <= 0 || Math.abs(dx) >= rise * .84));
+  if (!steer && tuning.step === hold.step && tuning.anchorX === hold.anchorX
+    && tuning.extremeX === hold.extremeX && tuning.direction === hold.direction) return hold;
+  return {
+    ...tuning,
+    laneX: steer ? point.x : hold.laneX,
+    laneY: steer ? point.y : hold.laneY,
+    lock: steer ? getSpeedLockTarget(point.x, point.y, point.width, point.height) : lock,
+    approachingLock: false,
+    armed: false,
+  };
 }

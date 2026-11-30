@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type
 import type { PlaybackClock, VideoHandle } from "../playback";
 import type { Toast } from "../../shared/model/store";
 import {
-  clampGestureSeek, getGestureZone, getHoldPoint, hitSpeedLock, moveSpeedHold, startSpeedHold,
+  clampGestureSeek, getGestureZone, getHoldPoint, moveSpeedHold, startSpeedHold,
   DOUBLE_TAP_MS, HOLD_DELAY_MS, HOLD_SPEED_STEPS, TAP_JUMP_SECS,
   type GestureZone, type HoldRect, type HoldRotation, type MobileGestureCue, type SpeedHold,
 } from "./mobileHold";
@@ -207,12 +207,11 @@ export function useFeedTouchGestures({
 
     if (g.mode === "hold") {
       if (g.hold) {
-        const hold = moveSpeedHold(g.hold, point, g.startY);
-        if (hold !== g.hold) {
-          if (hold.armed && !g.hold.armed) triggerHaptic("tick");
-          g.hold = hold;
-          updateHold(hold);
-        }
+        const before = g.hold;
+        const hold = moveSpeedHold(before, point);
+        g.hold = hold;
+        if (hold.armed && !before.armed) triggerHaptic("tick");
+        if (hold.step !== before.step || hold.lock !== before.lock || hold.armed !== before.armed) updateHold(hold);
       }
       return;
     }
@@ -266,8 +265,9 @@ export function useFeedTouchGestures({
     if (g.mode === "hold") {
       if (!cancelled && e && g.hold && active && !controlsLocked && !document.hidden && videoRef.current?.isActive()) {
         const point = getHoldPoint(e.clientX, e.clientY, g.rect, g.rotation);
-        if (hitSpeedLock(g.hold.lock, point.x, point.y, g.startY)) {
-          setLocked({ playKey, rate: HOLD_SPEED_STEPS[g.hold.step] });
+        const hold = moveSpeedHold(g.hold, point);
+        if (hold.armed) {
+          setLocked({ playKey, rate: HOLD_SPEED_STEPS[hold.step] });
           triggerHaptic("medium");
         }
       }

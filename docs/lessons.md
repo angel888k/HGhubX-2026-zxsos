@@ -83,6 +83,7 @@
 | 2026-11-30 | 播放控件闲置规则不一致 | 原设置只控制移动全屏，非全屏或开启 OLED 防烧屏后控件淡化时机不同 | 桌面、移动全屏与 OLED 播放淡化各自计时 | 标准版 Feed 全屏与非全屏共用可调的先淡化、后隐藏流程；操作只唤醒控件，不打断视频 | [`src/features/feed/fsIdle.ts`](../src/features/feed/fsIdle.ts)（常驻回归待核实） |
 | 2026-11-30 | 已安装视频源检测不能沿用当前线路（#348） | 检测另一个已安装源可能显示的是当前线路的结果，缺少列表的响应也会被算作通过 | 单源测试复用了当前线路上下文，并把任意正常返回值判为成功 | 按被检测源的声明建立独立无凭据上下文，收到有效条目数组才记为通过；停止后不将未返回的结果写回列表 | [`src-tauri/src/source/commands.rs`](../src-tauri/src/source/commands.rs)、[`src/features/settings/useSourceChecks.ts`](../src/features/settings/useSourceChecks.ts)（常驻回归待核实） |
 | 2026-11-30 | 移动播放上滑锁倍速误切剧 | 临时倍速已显示，手指向上滑到锁定区时列表仍可能切到下一条视频 | 非全屏且关闭「上下划切集」时，浏览器仍可接管画面纵划；依赖播放列表挂载时机的滚动拦截可能缺席 | 移动画面从触摸开始统一处理手势；长按生效后的触摸只调速或锁定，普通纵划才可在松手时切集或切剧 | [`scripts/test-playback.mjs`](../scripts/test-playback.mjs)（`gesture` 场景真实触摸） |
+| 2026-12-01 | 移动端长按调速不跟手 | 三星手机反馈长按后换档不跟手，斜滑和折返调速迟滞，上滑锁定距离偏长 | 每档需要 40 CSS 像素，调速受起手高度上下 30 CSS 像素的绝对范围限制，反向需先退回旧换档基准点，锁定目标最多高出 112 CSS 像素 | 按局部横向意图判定调速，每档 28 CSS 像素并在确认反向后重锚；向上锁定时固定档位与目标，缩短目标距离，仍只在区内松手才锁定 | [`src/features/feed/mobileHold.ts`](../src/features/feed/mobileHold.ts)、[`scripts/test-playback.mjs`](../scripts/test-playback.mjs)（现有 `gesture` 场景） |
 
 新回归的追加方式：
 
