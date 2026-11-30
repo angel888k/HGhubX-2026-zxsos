@@ -32,7 +32,6 @@ const en: Record<string, string> = {
   "{0} 热度": "{0} heat",
   "{0} 部": "{0} titles",
   "{0} 部收藏 · {1} 条观看记录": "{0} favorites · {1} watch history items",
-  "{0} 集": "{0} Eps",
   "{0} 项内容加载失败，已加载内容仍可浏览。": "{0} items failed to load; loaded items remain available.",
   "{0}。你可以在内容偏好中调整屏蔽标签{1}。": "{0}. You can adjust blocked tags in Content Preferences{1}.",
   "{0}。关注状态未更改，请重试。": "{0}. Follow status unchanged, please try again.",
