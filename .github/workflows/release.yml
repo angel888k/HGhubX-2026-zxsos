@@ -787,9 +787,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: signed-desktop-update
-          path: |
-            artifacts/latest.json
-            artifacts/*.sig
+          path: artifacts/latest.json
           if-no-files-found: error
 
   release:

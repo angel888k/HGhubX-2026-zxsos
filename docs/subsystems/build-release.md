@@ -149,7 +149,7 @@ workflow。它不负责产品功能；签名与产物上传由受保护的 GitHu
   放在 `desktop-updater-release` 环境的 secrets；该环境应限制为受保护的正式发版来源，私钥需离线备份。
   只在获准的标准版正式发布流程签名；未设置公钥时不启用应用内更新，设置公钥后签名或清单失败不得发布。
 - 发布仍保留 Windows 安装包和便携包、macOS DMG、Linux `.deb`/`.rpm`。正式签名另上传 macOS
-  应用更新归档、各安装格式的签名和 `latest.json`；清单按安装格式与架构匹配，同一标准版标签同时覆盖
+  应用更新归档与已内嵌各安装格式签名的 `latest.json`（不单独上传冗余的 `*.sig` 文件）；清单按安装格式与架构匹配，同一标准版标签同时覆盖
   Windows x64 NSIS、macOS Intel/Apple 芯片、Linux x64 DEB/RPM。TV 与 `test-pre` 不参与。打包和
   签名分离，清单由 [`desktop-updater-release.mjs`](../../scripts/desktop-updater-release.mjs) 生成。
 - 验证用 Actions 的 `release.yml`，选 `platforms=desktop`、`verify_desktop_updater=true`，
